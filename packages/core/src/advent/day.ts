@@ -510,6 +510,13 @@ function statsOf(trips: AdventTrip[], track: Track): DayStats {
 function positionOf(line: AdventLine, track: Track, now: number): AdventPosition | null {
   const f = track.fixes[track.fixes.length - 1];
   if (!f) return null;
+  // a végállomás előtt kijelentkezett, és azóta nem jött jel: a végállomáson van, nem ott, ahol utoljára jelzett
+  const last = track.legs[track.legs.length - 1];
+  if (last?.end === "arrived" && last.arr == null && last.to && last.fixes[last.fixes.length - 1].ts === f.ts) {
+    const at = line.ends[last.to];
+    const prevStop = last.to === "tiszai" ? 0 : line.stopOut.length - 1;
+    return { ts: f.ts, ageS: Math.max(0, now - f.ts), lat: at.lat, lon: at.lon, m: line.endM[last.to], place: last.to, dir: null, prevStop, nextStop: null, speed: null };
+  }
   const running = track.legs.find((l) => l.end === "running");
   const dir = running?.dir ?? null;
   let prevStop: number | null = null;

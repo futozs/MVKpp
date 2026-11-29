@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { adventDay, type LineTram } from "../src/advent/day.ts";
 import { buildAdventLine, placeFix } from "../src/advent/line.ts";
-import { seasonOf, stopOrder, type AdventDayPlan, type AdventEnd } from "../src/advent/season.ts";
-import { trackDay, type AdventPing } from "../src/advent/track.ts";
+import { dayPlan, seasonOf, stopOrder, type AdventDayPlan, type AdventEnd } from "../src/advent/season.ts";
+import { TRACK, trackDay, type AdventPing } from "../src/advent/track.ts";
 
 // Egy valódi nap: a 203-as Tatra az 1-es vonalon (16 menet), a 202 testvére
 const fx = JSON.parse(readFileSync(new URL("./fixtures/advent-tram203-2026-11-26.json", import.meta.url), "utf8")) as {
@@ -158,5 +158,40 @@ describe("adventi villamos: hibák és csend", () => {
   it("nem látjuk: a napon egy jel sem jött, az első indulás után 10 perccel", () => {
     expect(at([], plan.trips[0].dep - 3600).now.code).toBe("before");
     expect(at([], plan.trips[0].dep + 11 * 60).now.code).toBe("not_seen");
+  });
+});
+
+// A nyitónap (202, ADV): az utolsó menetben a sofőr a Tiszai előtt ~375 m-rel kijelentkezett az OBU-ból
+describe("adventi villamos: a végállomás előtt elhallgat (valódi nap)", () => {
+  const fx29 = JSON.parse(readFileSync(new URL("./fixtures/advent-202-2026-11-29.json", import.meta.url), "utf8")) as { pings: [number, number, number][] };
+  const pings29: AdventPing[] = fx29.pings.map(([ts, lat, lon]) => ({ ts, lat, lon, speed: null }));
+  const plan29 = dayPlan(season, "2026-11-29")!;
+  const lastFix = pings29[pings29.length - 1].ts;
+  const day = (pp: AdventPing[], now: number) => adventDay(season, plan29, "2026-11-29", line, pp.filter((p) => p.ts <= now), now, { feedOk: true });
+
+  it("az utolsó előtti megálló után elhallgató menet beért, a nap 4/4", () => {
+    const d = day(pings29, plan29.trips[3].arr + 3600);
+    expect(d.trips.map((t) => t.verdict)).toEqual(["done", "done", "done", "done"]);
+    expect(d.stats.doneTrips).toBe(4);
+    expect(d.stats.partialTrips).toBe(0);
+    expect(d.trips[3].arr).toBeNull();
+    expect(d.now.code).toBe("done");
+  });
+
+  it("a jelölő a végállomásra kerül, nem ragad ott, ahol utoljára jelzett", () => {
+    const pos = day(pings29, plan29.trips[3].arr + 3600).now.position!;
+    expect(pos.place).toBe("tiszai");
+    expect([pos.lat, pos.lon]).toEqual([line.ends.tiszai.lat, line.ends.tiszai.lon]);
+  });
+
+  it("élőben pár percig még úton van, utána beért", () => {
+    expect(trackDay(line, pings29, lastFix + 2 * 60).legs[3].end).toBe("running");
+    expect(trackDay(line, pings29, lastFix + TRACK.homeSilentS).legs[3]).toMatchObject({ end: "arrived", to: "tiszai", arr: null });
+  });
+
+  it("a vonal közepén elhallgató menet nem számít beértnek", () => {
+    const leg = trackDay(line, pings29, Infinity).legs[3];
+    const mid = leg.fixes[Math.floor(leg.fixes.length / 2)].ts;
+    expect(trackDay(line, pings29.filter((p) => p.ts <= mid), mid + TRACK.lostS + 60).legs[3].end).toBe("lost");
   });
 });

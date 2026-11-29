@@ -29,6 +29,11 @@ export const TRACK = {
   stillM: 60,
   /** ennyi egy helyben a vonalon: állás (mp) */
   stallS: 4 * 60,
+  /**
+   * az utolsó előtti megálló után ennyi csend: beért (mp). A sofőr gyakran a végállomás
+   * előtt kijelentkezik az OBU-ból, onnan már nem jön jel.
+   */
+  homeSilentS: 5 * 60,
 };
 
 export type StopPass = {
@@ -67,7 +72,7 @@ export type Leg = {
   to: AdventEnd | null;
   /** indulás: a kiinduló megálló elhagyása, vagy az első pont (unix) */
   dep: number;
-  /** érkezés a cél-végállomás megállójába (unix) */
+  /** érkezés a cél-végállomás megállójába (unix); null, ha jel nélkül ért be */
   arr: number | null;
   end: LegEnd;
   passes: StopPass[];
@@ -266,6 +271,13 @@ function finishLeg(line: AdventLine, raw: Omit<Leg, "passes" | "stalls" | "gaps"
   };
 }
 
+/** a menet legtávolabbi pontja (`bestM`) túl van az utolsó előtti megállón: már csak a végállomás jön */
+function pastPenultimate(line: AdventLine, dir: "out" | "back" | null, bestM: number) {
+  if (!dir) return false;
+  if (dir === "out") return bestM >= line.stopOut[line.stopOut.length - 2] + TRACK.stopZoneM;
+  return bestM <= line.stopBack[1] - TRACK.stopZoneM;
+}
+
 /**
  * A menetek a pontokból. `now`: az élő nézetben az utolsó, még tartó menet
  * „running”, ha a jel friss; a lezárt napon „lost”.
@@ -306,7 +318,8 @@ export function trackDay(line: AdventLine, pings: AdventPing[], now: number): Tr
         lastEnd = null;
         continue;
       }
-      close("lost", null, null);
+      if (dest && pastPenultimate(line, cur.dir, cur.best)) close("arrived", dest, null);
+      else close("lost", null, null);
     }
 
     if (f.place === "tiszai" || f.place === "majlath") {
@@ -355,8 +368,10 @@ export function trackDay(line: AdventLine, pings: AdventPing[], now: number): Tr
     }
   }
   if (cur) {
-    const lastTs = cur.fixes[cur.fixes.length - 1].ts;
-    close(now - lastTs <= TRACK.lostS ? "running" : "lost", null, null);
+    const silentS = now - cur.fixes[cur.fixes.length - 1].ts;
+    const dest: AdventEnd | null = cur.dir === "out" ? "majlath" : cur.dir === "back" ? "tiszai" : null;
+    if (dest && silentS >= TRACK.homeSilentS && pastPenultimate(line, cur.dir, cur.best)) close("arrived", dest, null);
+    else close(silentS <= TRACK.lostS ? "running" : "lost", null, null);
   }
   return { fixes, legs, looseStalls: stallsOf(line, looseFixes, false), distM: fixes.length ? pathM(fixes) : 0 };
 }

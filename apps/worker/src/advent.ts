@@ -30,7 +30,7 @@ import type { FeedManager } from "./feeds.ts";
 import { errMsg, log } from "./log.ts";
 
 /** az elemzés változata: ha változik, a lezárt napok újraszámolódnak */
-export const ADVENT_ALGO = "2026.1";
+export const ADVENT_ALGO = "2026.2";
 
 /** ennyi jármű egy menetazonosítón: hibás pillanat (2026-09-15-én az egész flotta egyen ült) */
 const GLITCH_SHARE = 10;
