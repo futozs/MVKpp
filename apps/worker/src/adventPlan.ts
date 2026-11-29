@@ -1,11 +1,10 @@
 /**
  * Elkapó: honnan, mivel és melyik megállóba menj, hogy pár perccel az adventi
  * villamos előtt odaérj. A villamos ma még hátralévő menetei a RAPTOR-hálózatba
- * kerülnek (az élő késéssel eltolva); az odajutás gyalog vagy bármelyik MVK-járattal
- * megy, a felszállás után pedig megállónként: hol vagy, és mivel jössz vissza.
+ * kerülnek (az élő késéssel eltolva); az odajutás gyalog vagy bármelyik MVK-járattal megy.
  */
 import { fastDistM, localMidnightUnix, MVK_MODES, nowUnix, serviceClock, type TransitMode } from "@mvk/core";
-import type { CatchLeg, CatchOption, CatchPlan, CatchRide } from "@mvk/core/advent/catch";
+import type { CatchLeg, CatchOption, CatchPlan } from "@mvk/core/advent/catch";
 import { adventRuns, type AdventRun, type FeedAdventTrip } from "@mvk/core/advent/runs";
 import { dayPlan, seasonOn, type AdventSeason } from "@mvk/core/advent/season";
 import type { AdventTracker } from "./advent.ts";
@@ -17,7 +16,6 @@ import {
   LEG_MODE,
   MAX_ACCESS_M,
   MAX_ROUNDS,
-  MIN_TRANSFER_S,
   netFor,
   search,
   trace,
@@ -27,7 +25,6 @@ import {
   type Endpoint,
   type Net,
   type Parent,
-  type PTrip,
   type Search,
 } from "./planner.ts";
 
@@ -40,15 +37,13 @@ export const CATCH_PLAN = {
   rideMarginS: 150,
   /** csak gyalog legfeljebb ennyit (m) */
   walkOnlyM: 1500,
-  /** ennyi lehetőséget adunk, és legfeljebb ennyi menetet nézünk */
-  options: 3,
+  /** ennyi következő menetet nézünk (irányonként kettőt) */
+  runsAhead: 4,
   /** az indulási idők söprése: ilyen lépésben (mp), legfeljebb ennyi időre előre */
   sweepS: 5 * 60,
   horizonS: 150 * 60,
-  /** a „menj elébe” lehetőség csak ennyivel korábbi elérésnél (mp) */
-  chaseS: 10 * 60,
-  /** felszállásonként ennyit számolunk rá (mp): egy megállóért nem éri meg buszra szállni */
-  boardS: 4 * 60,
+  /** egy újabb jármű csak ennyi nyereségért (mp): pár percért nem szállunk fel egy szembe menő villamosra */
+  boardS: 10 * 60,
 };
 
 export type CatchInput = {
@@ -69,7 +64,7 @@ type Ride = Extract<Parent, { t: "ride" }>;
 type Path = { legs: Parent[]; stops: number[] };
 /** a nap mp-ében: `leave` indulás, `arrive` odaérés a megállóhoz (a menet élő késésével) */
 type Reach = { leave: number; arrive: number; path: Path | null };
-type Cand = { run: AdventRun; pos: number; si: number; reach: Reach; chase: boolean };
+type Cand = { run: AdventRun; pos: number; si: number; reach: Reach };
 
 const MODES: ReadonlySet<TransitMode> = new Set(MVK_MODES);
 
@@ -83,10 +78,19 @@ const lastRide = (p: Path): Ride | null => {
 
 const firstRide = (p: Path): Ride | null => p.legs.find((l): l is Ride => l.t === "ride") ?? null;
 
+const rides = (r: Reach) => r.path?.legs.filter((l) => l.t === "ride").length ?? 0;
+/** az út gyaloglása (mp): a kiindulástól a megállóig, az átszállásokkal együtt */
+const walked = (r: Reach) => (r.path ? r.path.legs.reduce((s, l) => s + (l.t === "origin" ? l.walk : l.t === "walk" ? l.s : 0), 0) : r.arrive - r.leave);
 /**
- * Menetenként az a megálló, ahol a legkevesebb idő megy el az indulástól a
- * villamosig (séta, utazás, várakozás, és felszállásonként egy kis teher), és ha elébe menve legalább
- * `chaseS`-sel korábban elkapod, az is. Járművel a legkésőbb induló, még jó út:
+ * Minél később indulsz, annál jobb; minden jármű `boardS`-et ér, a gyaloglás még egyszer számít:
+ * inkább várj ott, ahol leszálltál, mint hogy elébe gyalogolj a villamosnak.
+ */
+const worth = (r: Reach) => r.leave - rides(r) * CATCH_PLAN.boardS - walked(r);
+
+/**
+ * Irányonként (Felső-Majláth, Tiszai pu. felé) a legkorábbi menet, amit még elérsz, és rajta az a megálló,
+ * ahol a legkevesebb idő megy el az indulástól a villamosig (`worth`): ugyanarra a villamosra nem szállunk
+ * át és nem gyalogolunk pár percért, hogy elébe menjünk. Járművel a legkésőbb induló, még jó út:
  * az indulási időket `sweepS` lépésben söpörjük, a választottat percre pontosítjuk.
  */
 export function catchOptions(inp: CatchInput): CatchOption[] {
@@ -96,7 +100,7 @@ export function catchOptions(inp: CatchInput): CatchOption[] {
   const skip = inp.skip ?? new Set<string>();
   // odafelé nem az adventi villamossal: azt éppen elkapni akarjuk
   const accessSkip = new Set([...skip, ...inp.adventTrips]);
-  const runs = inp.runs.slice(0, CATCH_PLAN.options + 1);
+  const runs = inp.runs.slice(0, CATCH_PLAN.runsAhead);
   const until = Math.min(t0 + CATCH_PLAN.horizonS, Math.max(t0, ...runs.map((r) => r.stops[r.stops.length - 1].t - midnight)));
 
   const arrival = (path: Path, a: number) => {
@@ -159,7 +163,7 @@ export function catchOptions(inp: CatchInput): CatchOption[] {
         const got = rideTo(sr, run, c.si, c.deadline);
         // később indulva sem lesz jobb: ennél a megállónál vége a söprésnek
         if (!got) c.open = false;
-        else if (!c.best || got.leave > c.best.leave) c.best = got;
+        else if (!c.best || worth(got) > worth(c.best)) c.best = got;
       }),
     );
   }
@@ -170,7 +174,7 @@ export function catchOptions(inp: CatchInput): CatchOption[] {
     for (let i = 0; cur.path && i < CATCH_PLAN.sweepS / 60; i++) {
       const sr = search(net, origin.eps, [{ stop: si, walk: 0 }], cur.leave + 60, accessSkip, MODES, until);
       const next = rideTo(sr, run, si, deadline);
-      if (!next) break;
+      if (!next || worth(next) <= worth(cur)) break;
       cur = next;
     }
     return cur;
@@ -178,32 +182,32 @@ export function catchOptions(inp: CatchInput): CatchOption[] {
 
   const picked: Cand[] = [];
   for (const [ri, run] of runs.entries()) {
-    const boards = (c: Cand) => c.reach.path?.legs.filter((l) => l.t === "ride").length ?? 0;
-    const cost = (c: Cand) => run.stops[c.pos].t - midnight - c.reach.leave + boards(c) * CATCH_PLAN.boardS;
+    if (picked.some((c) => c.run.dir === run.dir)) continue;
+    const cost = (c: Cand) => run.stops[c.pos].t - midnight - worth(c.reach);
+    const coarse = cells[ri].flatMap((c, pos): Cand[] => (c?.best ? [{ run, pos, si: c.si, reach: c.best }] : []));
+    if (!coarse.length) continue;
+    // a söprés lépésköze miatt a percre pontosított út legfeljebb ~`sweepS`-sel jobb: csak ezeket érdemes pontosítani
+    const floor = Math.min(...coarse.map(cost));
     let calm: Cand | null = null;
-    let first: Cand | null = null;
-    for (const [pos, c] of cells[ri].entries()) {
-      if (!c?.best) continue;
-      const cand: Cand = { run, pos, si: c.si, reach: c.best, chase: false };
-      first ??= cand;
-      if (!calm || cost(cand) < cost(calm)) calm = cand;
+    for (const c of coarse) {
+      if (cost(c) >= floor + CATCH_PLAN.sweepS) continue;
+      const fine: Cand = { ...c, reach: refine(run, c.si, run.stops[c.pos].t - midnight, c.reach) };
+      if (!calm || cost(fine) < cost(calm)) calm = fine;
     }
-    if (!calm || !first) continue;
-    picked.push(calm);
-    if (first.pos !== calm.pos && run.stops[calm.pos].t - run.stops[first.pos].t >= CATCH_PLAN.chaseS) picked.push({ ...first, chase: true });
+    if (calm) picked.push(calm);
   }
 
-  return picked.slice(0, CATCH_PLAN.options).map((c) => {
-    const rs = c.run.stops[c.pos];
-    const stop = net.stops[c.si];
-    const reach = refine(c.run, c.si, rs.t - midnight, c.reach);
+  picked.sort((a, b) => a.run.stops[a.pos].t - b.run.stops[b.pos].t);
+  return picked.map(({ run, pos, si, reach }) => {
+    const rs = run.stops[pos];
+    const stop = net.stops[si];
     const legs = reach.path ? legsOf(net, reach.path, origin.point, midnight, inp.liveDelay) : [walkLeg(origin.point.name, stop.name, midnight + reach.leave, midnight + reach.arrive, origin.point, stop)];
     return {
-      run: c.run.key,
-      dir: c.run.dir,
-      headsign: c.run.headsign,
-      live: c.run.live,
-      uncertain: c.run.uncertain,
+      run: run.key,
+      dir: run.dir,
+      headsign: run.headsign,
+      live: run.live,
+      uncertain: run.uncertain,
       stop: rs.stop,
       name: season.stops[rs.stop].name,
       at: rs.t,
@@ -212,9 +216,7 @@ export function catchOptions(inp: CatchInput): CatchOption[] {
       arrive: midnight + reach.arrive,
       slackS: rs.t - (midnight + reach.arrive),
       walkOnly: reach.path == null,
-      chase: c.chase,
       legs,
-      rides: ridesOf(net, season, c.run, c.pos, midnight, skip),
     };
   });
 }
@@ -237,7 +239,8 @@ function legsOf(net: Net, path: Path, from: { lat: number; lon: number; name: st
     if (l.t === "walk") {
       const a = net.stops[l.from];
       const b = net.stops[path.stops[i]];
-      out.push(walkLeg(a.name, b.name, midnight + cursor, midnight + cursor + l.s, a, b));
+      // átszállás az azonos nevű megálló másik oszlopára: nem külön lépés
+      if (a.name !== b.name) out.push(walkLeg(a.name, b.name, midnight + cursor, midnight + cursor + l.s, a, b));
       cursor += l.s;
     } else if (l.t === "ride") {
       const pat = net.patterns[l.p];
@@ -258,61 +261,6 @@ function legsOf(net: Net, path: Path, from: { lat: number; lon: number; name: st
       });
       cursor = t.arr[l.alight];
     }
-  }
-  return out;
-}
-
-/** a megálló és a vele egy helyen lévők (a másik irány oszlopa, azonos nevű szomszédok), a gyaloglással */
-function placeOf(net: Net, si: number): Endpoint[] {
-  const name = net.stops[si].name;
-  return [{ stop: si, walk: 0 }, ...net.foot[si].filter((f) => net.stops[f.to].name === name).map((f) => ({ stop: f.to, walk: f.s }))];
-}
-
-/** a leggyorsabb közvetlen járat `from` valamelyik megállójából `to` egyikébe, `after` után */
-function directRide(net: Net, from: Endpoint[], to: ReadonlySet<number>, after: number, skip: ReadonlySet<string>): { trip: PTrip; dep: number; arr: number } | null {
-  let best: { trip: PTrip; dep: number; arr: number } | null = null;
-  for (const o of from)
-    for (const { p, pos } of net.stopPatterns[o.stop]) {
-      const pat = net.patterns[p];
-      let j = pos + 1;
-      while (j < pat.stops.length && !to.has(pat.stops[j])) j++;
-      if (j >= pat.stops.length) continue;
-      for (const t of pat.trips) {
-        if (skip.has(t.id) || !MODES.has(t.mode) || t.dep[pos] < after + o.walk) continue;
-        if (!best || t.arr[j] < best.arr) best = { trip: t, dep: t.dep[pos], arr: t.arr[j] };
-      }
-    }
-  return best;
-}
-
-/** felszállsz, n megállót utazol: hol vagy, és mivel érsz vissza a felszállás helyére */
-function ridesOf(net: Net, season: AdventSeason, run: AdventRun, pos: number, midnight: number, skip: ReadonlySet<string>): CatchRide[] {
-  const boardSi = net.stopIdx.get(run.stops[pos].stopId);
-  if (boardSi == null) return [];
-  const home = new Set(placeOf(net, boardSi).map((e) => e.stop));
-  const out: CatchRide[] = [];
-  for (let q = pos + 1; q < run.stops.length; q++) {
-    const rs = run.stops[q];
-    const si = net.stopIdx.get(rs.stopId);
-    if (si == null) continue;
-    const back = directRide(net, placeOf(net, si), home, rs.t - midnight + MIN_TRANSFER_S, skip);
-    out.push({
-      n: q - pos,
-      stop: rs.stop,
-      name: season.stops[rs.stop].name,
-      at: rs.t,
-      back: back
-        ? {
-            mode: LEG_MODE[back.trip.mode],
-            route: back.trip.short,
-            color: back.trip.color,
-            text: back.trip.text,
-            advent: season.routeShorts.includes(back.trip.short),
-            dep: midnight + back.dep,
-            arr: midnight + back.arr,
-          }
-        : null,
-    });
   }
   return out;
 }

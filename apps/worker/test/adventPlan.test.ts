@@ -130,7 +130,7 @@ describe("Elkapó: hol és hogyan éred el", () => {
     const r = run("T1510", "out", T0 + 14 * MIN);
     const at = { lat: 48.0987, lon: lonOf(3) };
     const [o] = planFrom(baseNet(), [r], at);
-    expect(o).toMatchObject({ run: "T1510", stop: 3, walkOnly: true, chase: false, at: midnight + T0 + 20 * MIN });
+    expect(o).toMatchObject({ run: "T1510", stop: 3, walkOnly: true, at: midnight + T0 + 20 * MIN });
     expect(o.slackS).toBe(CATCH_PLAN.walkMarginS);
     expect(o.legs).toHaveLength(1);
     expect(o.legs[0]).toMatchObject({ kind: "walk", to: LINE[3].name, arr: o.arrive });
@@ -155,30 +155,48 @@ describe("Elkapó: hol és hogyan éred el", () => {
     expect(opts.some((o) => o.legs.some((l) => l.kind === "ride" && l.route === "1"))).toBe(false);
   });
 
-  it("ha elébe menve jóval korábban elkapod, az is külön lehetőség", () => {
-    // a villamos a Tiszaitól jön: a Centrumban 15:38-kor (busszal 15:22-től), vagy a lassú 22-essel elébe a Tiszaira 15:20-ra
+  it("menetenként egy lehetőség: a legkényelmesebb megálló, akkor is, ha elébe menve korábban elkapnád", () => {
+    // a villamos a Tiszaitól jön: a Centrumban 15:38-kor (busszal 15:22-től), a lassú 22-essel elébe a Tiszaira 15:20-ra
     const r = run("T1520", "out", T0 + 20 * MIN, 0, 6 * MIN);
     const slow = trip("b22", "22", "bus", [T0 + 1 * MIN, T0 + 16 * MIN]);
     const net = baseNet([{ stops: ["B1", LINE[0].out], trips: [slow] }]);
     const opts = planFrom(net, [r], { lat: 48.1203, lon: lonOf(3) });
-    expect(opts.map((o) => [o.stop, o.chase])).toEqual([
-      [3, false],
-      [0, true],
-    ]);
-    expect(opts[1].legs.find((l) => l.kind === "ride")).toMatchObject({ route: "22" });
-    expect(opts[0].at - opts[1].at).toBeGreaterThanOrEqual(CATCH_PLAN.chaseS);
+    expect(opts.map((o) => o.stop)).toEqual([3]);
   });
 
-  it("felszállsz pár megállóra: hol vagy, és mivel jössz vissza (az adventivel is)", () => {
-    const out = run("T1510", "out", T0 + 14 * MIN);
-    // visszafelé az adventi a rendes 1-es előtt ér a Centrumba
-    const back = run("M1524", "back", T0 + 24 * MIN);
-    const [o] = planFrom(baseNet(), [out, back], { lat: 48.0987, lon: lonOf(3) });
+  it("nem szállít át villamosra, hogy pár perccel korábban elébe menj ugyanannak a villamosnak", () => {
+    // a 15:12-es 21-es 15:20-ra ér a Centrumhoz, ott jön a villamos 15:32-kor; a 15:22-es szembe menő 1-essel 15:27-kor érnéd el az előző megállóban
+    const r = run("T1517", "out", T0 + 17 * MIN, 0, 5 * MIN);
+    const toward = trip("1c", "1", "tram", along(T0 + 22 * MIN, 4, MIN));
+    const net = baseNet([{ stops: [3, 2, 1, 0].map((i) => LINE[i].back), trips: [toward] }]);
+    const [o] = planFrom(net, [r], { lat: 48.12, lon: lonOf(3) });
     expect(o.stop).toBe(3);
-    expect(o.rides).toHaveLength(1);
-    const [r1] = o.rides;
-    expect(r1).toMatchObject({ n: 1, stop: 4, at: midnight + T0 + 22 * MIN });
-    // átmész a túloldali megállóba, és a 15:24-es adventi 15:26-ra visz vissza (a rendes 1-es csak 15:27-re)
-    expect(r1.back).toMatchObject({ advent: true, route: "ADV", dep: midnight + T0 + 24 * MIN, arr: midnight + T0 + 26 * MIN });
+    expect(o.legs.filter((l) => l.kind === "ride").map((l) => l.kind === "ride" && l.route)).toEqual(["21"]);
+  });
+
+  it("ott várja meg, ahol leszálltál, nem gyalogol vissza egy perccel korábbi megállóhoz", () => {
+    // sűrűbb vonal (~300 m): a 35-ös a 3. megálló mellett tesz le, a villamos az előző megállónál egy perccel korábban jár
+    const lon = (i: number) => 20.8 - i * 0.004;
+    const near: PStop[] = [
+      ...LINE.map((s, i) => ({ id: s.out, name: s.name, lat: 48.1, lon: lon(i) })),
+      { id: "B2", name: "Déli utca", lat: 48.08, lon: lon(2) },
+      { id: "P", name: LINE[2].name, lat: 48.1004, lon: lon(2) },
+    ];
+    const stopIdx = new Map(near.map((s, i) => [s.id, i]));
+    const bus = trip("x35", "35", "bus", [T0 + 5 * MIN, T0 + 13 * MIN]);
+    const net = finishNet({ iso, feedVersion: "test", source: "feed", fallback: null, stops: near, stopIdx, day: null, patterns: [{ stops: [stopIdx.get("B2")!, stopIdx.get("P")!], trips: [bus], shapeId: null }] });
+    const r = run("T1521", "out", T0 + 21 * MIN, 0, MIN);
+    const [o] = planFrom(net, [r], { lat: 48.08, lon: lon(2) });
+    expect(o.stop).toBe(2);
+    expect(o.legs.some((l) => l.kind === "walk" && l.to === LINE[1].name)).toBe(false);
+  });
+
+  it("irányonként a legkorábbi elérhető menet, a később jövő azonos irányú nem", () => {
+    const runs = [run("T1510", "out", T0 + 14 * MIN), run("M1524", "back", T0 + 24 * MIN), run("T1540", "out", T0 + 44 * MIN)];
+    const opts = planFrom(baseNet(), runs, { lat: 48.0987, lon: lonOf(3) });
+    expect(opts.map((o) => [o.run, o.dir])).toEqual([
+      ["T1510", "out"],
+      ["M1524", "back"],
+    ]);
   });
 });

@@ -4,11 +4,6 @@ export type CatchLeg =
   | { kind: "walk"; from: string; to: string; dep: number; arr: number; m: number }
   | { kind: "ride"; mode: string; route: string; color: string; text: string; headsign: string; from: string; to: string; dep: number; arr: number; stops: number; delayS: number | null };
 
-/** vissza a felszállás megállójába egy járattal (az adventi villamossal is) */
-export type CatchBack = { mode: string; route: string; color: string; text: string; advent: boolean; dep: number; arr: number };
-
-export type CatchRide = { n: number; stop: number; name: string; at: number; back: CatchBack | null };
-
 export type CatchOption = {
   run: string;
   dir: "out" | "back";
@@ -25,10 +20,7 @@ export type CatchOption = {
   arrive: number;
   slackS: number;
   walkOnly: boolean;
-  /** elébe mész: korábban éred el, mint ha megvárnád */
-  chase: boolean;
   legs: CatchLeg[];
-  rides: CatchRide[];
 };
 
 export type CatchPlan = {

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, CircleAlert, Radio } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleAlert, Radio, Route as RouteIcon } from "lucide-react";
 import { dayPlan, seasonOf, type AdventSeason } from "@mvk/core/advent/season";
 import { shiftIso } from "@mvk/core/time";
 import type { AdventIncident } from "@mvk/core/advent/day";
@@ -37,6 +37,7 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
   const [stop, setStop] = useState<number | null>(null);
   const [openTrip, setOpenTrip] = useState<string | null>(null);
   const [story, setStory] = useState<"day" | "season" | null>(null);
+  const [planning, setPlanning] = useState(false);
   /** a mai nap visszanézése (múltbeli napon a térkép mindig visszajátszik) */
   const [todayReplay, setTodayReplay] = useState(false);
   const [replayReq, setReplayReq] = useState<ReplayRequest | null>(null);
@@ -104,6 +105,16 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
             {season.title} · {season.year}
           </span>
         </h2>
+        {live && day && !over ? (
+          <button
+            type="button"
+            onClick={() => setPlanning(true)}
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-advent-gold/50 px-2.5 text-[12.5px] font-bold text-advent-gold hover:bg-advent-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <RouteIcon className="h-4 w-4" aria-hidden />
+            Útvonal
+          </button>
+        ) : null}
         <nav aria-label="Nap" className="ml-auto flex items-center gap-1">
           <IconBtn label="Előző nap" disabled={!canPrev} onClick={() => step(-1)}>
             <ChevronLeft className="h-4 w-4" aria-hidden />
@@ -177,9 +188,9 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
           ) : null}
         </div>
 
-        {/* Térkép és az Elkapó */}
+        {/* Térkép */}
         <div className="contents xl:flex xl:min-h-0 xl:flex-col xl:gap-3 xl:overflow-y-auto xl:overscroll-contain xl:py-3">
-          <section ref={mapRef} className="order-2 overflow-hidden rounded-2xl border border-border bg-card xl:order-none" aria-label="Térkép">
+          <section ref={mapRef} className="order-2 shrink-0 overflow-hidden rounded-2xl border border-border bg-card xl:order-none xl:flex xl:flex-1 xl:flex-col" aria-label="Térkép">
             <AdventMap
               meta={meta}
               season={season}
@@ -192,15 +203,9 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
               replay={replay}
               onReplay={live && !todayReplay && day?.legs.length ? () => setTodayReplay(true) : null}
               onLive={live && todayReplay ? () => pickDate(null) : null}
-              className="h-[46svh] min-h-[300px] rounded-none border-0 xl:h-[62vh]"
+              className="h-[46svh] min-h-[300px] rounded-none border-0 xl:h-auto xl:flex-1"
             />
           </section>
-
-          {live && day && !over ? (
-            <Section title="Hol éred el?" className="order-5 xl:order-none">
-              <CatchPlanner season={season} stops={stops} onStop={setStop} />
-            </Section>
-          ) : null}
         </div>
 
         {/* Évad */}
@@ -231,6 +236,7 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
         </div>
       </div>
 
+      {planning ? <CatchPlanner season={season} stops={stops} onClose={() => setPlanning(false)} /> : null}
       {story === "day" && dayCards ? (
         <WrappedStory
           cards={dayCards}
