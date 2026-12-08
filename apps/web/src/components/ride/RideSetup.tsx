@@ -211,7 +211,15 @@ function LoopStep({ ride, terminus, onBack, onLoop }: { ride: ActiveRide; termin
           timeOf="arr"
           selected={selected >= 0 ? selected : null}
           marks={new Map([[stops.length - 1, "végállomás"]])}
-          onPick={(idx) => onLoop({ stopId: stops[idx].id, stopName: stops[idx].name, tripId: nextTrip?.tripId ?? null })}
+          onPick={(idx) =>
+            onLoop({
+              stopId: stops[idx].id,
+              stopName: stops[idx].name,
+              tripId: nextTrip?.tripId ?? null,
+              next: nextTrip ? { tripId: nextTrip.tripId, route: nextTrip.route, color: nextTrip.color, text: nextTrip.text, headsign: nextTrip.headsign, serviceDate: nextTrip.serviceDate } : null,
+              pendingId: ride.loopPlan?.pendingId ?? crypto.randomUUID(),
+            })
+          }
         />
       )}
     </div>

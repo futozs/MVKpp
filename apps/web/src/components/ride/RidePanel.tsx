@@ -6,14 +6,14 @@ import { RouteTile } from "@/components/transit/RouteTile";
 import { delayLabel, delayTone } from "@/components/transit/DelayBar";
 import { trafficColor } from "@/components/map/trafficColor";
 import { cn } from "@/lib/utils";
-import { cancelRide, continueRide, finishRide, patchActiveRide, setDestination, type ActiveRide, type LoopPlan, type Ride, type RideEndedBy } from "@/lib/rides";
+import { abandonRide, cancelRide, continueRide, dropPending, finishRide, hasPending, patchActiveRide, savePending, setDestination, type ActiveRide, type LoopPlan, type Ride, type RideEndedBy } from "@/lib/rides";
 import type { GeoPosition } from "@/hooks/useGeolocation";
 import { alightAt, boardAt, currentStopIdx, nearestDelayS, stopTimes, type RideStopTime } from "@mvk/core/rides";
 import { plannedTurnDecision } from "@mvk/core/loops";
 import { useAlightingDetector } from "./useBoardingDetector";
 import { TurnCard, useContinuation, type Continuation } from "./RideTurn";
 import { RideSetup, type SetupStep } from "./RideSetup";
-import { distM, pathLengthM, useTripLive, type TripLive } from "./useTripLive";
+import { distM, pathLengthM, tripDetailUrl, useTripLive, type TripDetail, type TripLive } from "./useTripLive";
 import { useTrafficAhead, type TrafficAhead } from "./useTrafficAhead";
 import { StopChoiceList } from "./StopChoiceList";
 import { serverNow, useServerClockVersion } from "@/lib/realtime";
@@ -23,6 +23,8 @@ import { displayVehicleId, RIDE_PROXIMITY, rideModeOf, VEHICLE_WORDS } from "@/l
 const FRESH_POS_MS = 60_000;
 /** a soha le nem zárt utazás, amelynek a menetéről nincs adat: ennyi idő után véget ért (mp) */
 const STALE_RIDE_S = 3 * 3600;
+/** a végállomáson ennél régebben beért busz folytatását már nem keressük (az app órákig zárva volt) (mp) */
+const STALE_TURN_S = 2 * 3600;
 /** „Még rajta vagyok” után ennyi ideig nem kérdezünk újra (ms) */
 const AWAY_SNOOZE_MS = 15 * 60_000;
 
@@ -100,9 +102,30 @@ export function RidePanel({
   const finish = (atIdx: number, endedBy: RideEndedBy, alightedAt: number | null) => {
     if (!trip) return;
     const fields = endFields(ride, trip, times, atIdx, endedBy, alightedAt);
+    // Magától zárulna egyetlen megálló nélkül: az előre felvett menet a pontosabb.
+    if (endedBy !== "user" && !fields.stops && hasPending(ride)) {
+      abandonRide();
+      return;
+    }
     const r = finishRide(fields);
     if (r) onFinished(r, { atLoopTerminus: trip.loopEnd && Math.max(atIdx, fromIdx) >= lastIdx });
   };
+
+  // Előre felvétel: megvan a fel- és leszállás, a menet már most a naplóba kerül.
+  const nextLeg = usePlannedNextLeg(plan);
+  useEffect(() => {
+    if (!trip?.stops.length || needsFrom || turn || alightPicker) return;
+    if (ride.destIdx != null) {
+      savePending([pendingLeg(ride, endFields(ride, trip, times, ride.destIdx, "dest", null), ride.chainId ?? null)]);
+      if (ride.loopPlan?.pendingId) dropPending([ride.loopPlan.pendingId]);
+      return;
+    }
+    if (!plan) return;
+    const chainId = ride.chainId ?? ride.id;
+    const head = pendingLeg(ride, endFields(ride, trip, times, lastIdx, null, null), chainId);
+    savePending(nextLeg && plan.pendingId ? [head, { ...nextLeg, id: plan.pendingId, chainId, vehicleId: ride.vehicleId, detected: ride.detected }] : [head]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trip, times, ride.fromIdx, ride.destIdx, plan, nextLeg, needsFrom, turn, alightPicker]);
 
   // Régi (automatikus körbeutazós) utazás fordulás közben: körbeutazásként visszük tovább.
   useEffect(() => {
@@ -143,6 +166,8 @@ export function RidePanel({
   useEffect(() => {
     if (!turn || !trip || !clockReady) return;
     const now = Math.round(serverNow());
+    // Órák múlva nyitotta meg: a busz azóta máshol jár, az előre felvett menetek maradnak.
+    if (now - turn.arrivedAt > STALE_TURN_S && hasPending(ride)) return abandonRide();
     const decision = plannedTurnDecision(turn.arrivedAt, cont, now);
     if (decision === "continue" && cont?.next) chainNext(ride, trip, times, turn, cont.next, plan);
     else if (decision === "alight" || (!cont && now - turn.arrivedAt > STALE_RIDE_S)) finish(turn.atIdx, "terminus", turn.arrivedAt);
@@ -154,7 +179,7 @@ export function RidePanel({
   useEffect(() => {
     if (!trip || trip.run || !clockReady || serverNow() - ride.boardedAt < STALE_RIDE_S) return;
     if (trip.stops.length < 2 || needsFrom) {
-      cancelRide();
+      abandonRide();
       onCancel?.();
       return;
     }
@@ -545,6 +570,80 @@ function endFields(ride: ActiveRide, trip: TripLive, times: Map<number, RideStop
     loopEnd: trip.loopEnd,
     endedBy,
   };
+}
+
+/** Az előre felvett naplóbejegyzés: a lezárt menet alakja, a végével a megadott leszállásnál. */
+function pendingLeg(ride: ActiveRide, end: ReturnType<typeof endFields>, chainId: string | null): Ride {
+  return {
+    id: ride.id,
+    serviceDate: ride.serviceDate,
+    vehicleId: ride.vehicleId,
+    tripId: ride.tripId,
+    route: ride.route,
+    headsign: ride.headsign,
+    color: ride.color,
+    text: ride.text,
+    boardedAt: "boardedAt" in end ? end.boardedAt : ride.boardedAt,
+    fromStopId: ride.fromStopId,
+    fromStopName: ride.fromStopName,
+    delayAtBoardS: "delayAtBoardS" in end ? end.delayAtBoardS : ride.delayAtBoardS,
+    alightedAt: end.alightedAt,
+    toStopId: end.toStopId,
+    toStopName: end.toStopName,
+    stops: end.stops,
+    distanceM: end.distanceM,
+    delayAtAlightS: end.delayAtAlightS,
+    loopEnd: end.loopEnd,
+    detected: ride.detected,
+    chainId,
+    endedBy: "dest",
+  };
+}
+
+/** Körbeutazásnál a következő menet a megadott leszállásig, a menetrendből (a naplóba előre). */
+function usePlannedNextLeg(plan: LoopPlan | null): Omit<Ride, "id" | "chainId" | "vehicleId" | "detected"> | null {
+  const next = plan?.next ?? null;
+  const stopId = plan?.stopId ?? null;
+  const [leg, setLeg] = useState<{ key: string; v: Omit<Ride, "id" | "chainId" | "vehicleId" | "detected"> } | null>(null);
+  const key = next && stopId ? `${next.tripId}|${next.serviceDate}|${stopId}` : null;
+  useEffect(() => {
+    if (!next || !stopId || !key) return;
+    let alive = true;
+    fetch(tripDetailUrl(next.tripId, next.serviceDate), { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<TripDetail>) : null))
+      .then((d) => {
+        if (!alive || !d?.stops.length) return;
+        const toIdx = d.stops.findIndex((s, i) => i > 0 && s.id === stopId);
+        if (toIdx < 0) return;
+        const times = stopTimes(d.events ?? []);
+        const delay = nearestDelayS(times, 0) ?? d.liveDelaySec ?? d.run?.lastDelayS ?? null;
+        const board = boardAt(d.stops, times, 0, { at: null, delayS: delay });
+        const to = alightAt(d.stops, times, toIdx, { at: null, delayS: nearestDelayS(times, toIdx) ?? delay });
+        if (!board || !to) return;
+        setLeg({
+          key,
+          v: {
+            serviceDate: next.serviceDate,
+            tripId: next.tripId,
+            route: next.route,
+            headsign: next.headsign,
+            color: next.color,
+            text: next.text,
+            ...board,
+            ...to,
+            stops: toIdx,
+            distanceM: pathLengthM(d.stops, 0, toIdx),
+            loopEnd: Boolean(d.loopEnd),
+            endedBy: "dest",
+          },
+        });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [key, next, stopId]);
+  return leg && leg.key === key ? leg.v : null;
 }
 
 /** Körbeutazás: ez a menet a végállomáson lezárul, és ugyanazon a buszon a következő folytatódik. */

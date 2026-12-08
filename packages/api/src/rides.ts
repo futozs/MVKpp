@@ -25,6 +25,8 @@ function isRide(x: unknown, now: number): x is RideIn {
   if (r.boardedAt < 1_577_836_800 || r.boardedAt > now + 86_400) return false;
   // utólagos kiegészítés ideje (körbeutazásként meghosszabbítás, késés pótlása)
   if (r.patchedAt != null && (typeof r.patchedAt !== "number" || !Number.isFinite(r.patchedAt))) return false;
+  // utolsó módosítás ideje: ütközésnél a frissebb példány nyer
+  if (r.updatedAt != null && (typeof r.updatedAt !== "number" || !Number.isFinite(r.updatedAt))) return false;
   return JSON.stringify(r).length <= MAX_RIDE_BYTES;
 }
 
@@ -43,15 +45,11 @@ const routes: Route[] = [
     const now = Date.now() / 1000;
     const ok = b.rides.filter((r): r is RideIn => isRide(r, now));
     for (const r of ok) {
-      // Egy utólag javított utazás végleges: sem egy másik eszköz régebbi
-      // példánya, sem egy második javítás nem írja felül. Kivétel az újabb
-      // kiegészítés (`patchedAt`): körbeutazásként meghosszabbítás, a késés pótlása.
+      // Két eszköz (vagy egy régi példány) ütközésénél a később módosított nyer.
       await getPool().query(
         `INSERT INTO ride (user_id, ride_id, boarded_at, data) VALUES ($1, $2, to_timestamp($3), $4)
          ON CONFLICT (user_id, ride_id) DO UPDATE SET data = EXCLUDED.data, boarded_at = EXCLUDED.boarded_at, updated_at = now()
-         WHERE ride.data->'editedAt' IS NULL OR jsonb_typeof(ride.data->'editedAt') = 'null'
-            OR (jsonb_typeof(EXCLUDED.data->'patchedAt') = 'number'
-                AND (EXCLUDED.data->>'patchedAt')::numeric > COALESCE(CASE WHEN jsonb_typeof(ride.data->'patchedAt') = 'number' THEN (ride.data->>'patchedAt')::numeric END, 0))`,
+         WHERE COALESCE((EXCLUDED.data->>'updatedAt')::numeric, 0) >= COALESCE(CASE WHEN jsonb_typeof(ride.data->'updatedAt') = 'number' THEN (ride.data->>'updatedAt')::numeric END, 0)`,
         [u.id, r.id, r.boardedAt, JSON.stringify(r)],
       );
     }

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { LiveVehicle } from "@/types";
 import { useGeo } from "@/context/GeoContext";
 import { serverNow, useServerClockVersion } from "@/lib/realtime";
-import { canFixRide, cancelRide, extendRideLive, getActiveRide, journeyOf, startRide, syncRides, useActiveRide, useRides, type Ride } from "@/lib/rides";
+import { abandonRide, canFixRide, extendRideLive, getActiveRide, journeyOf, startRide, syncRides, useActiveRide, useRides, type Ride } from "@/lib/rides";
 import { serviceNow } from "@/lib/serviceDay";
 import { BoardingPrompt, endedOnItsOwn, RideSavedNote } from "./BoardingPrompt";
 import { RideAddSheet } from "./RideAddSheet";
@@ -94,7 +94,7 @@ export function RideLayer({
   const clockVersion = useServerClockVersion();
   useEffect(() => {
     const a = getActiveRide();
-    if (clockVersion > 0 && a && serverNow() - a.boardedAt > LOST_RIDE_S) cancelRide();
+    if (clockVersion > 0 && a && serverNow() - a.boardedAt > LOST_RIDE_S) abandonRide();
   }, [clockVersion]);
 
   // Utazás közben (és újratöltés után is) a térkép a buszt követi.

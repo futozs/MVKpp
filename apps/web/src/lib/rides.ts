@@ -41,13 +41,23 @@ export interface Ride {
    * eltávolodott a busztól (away), vagy a menet végén, az utas jelzése nélkül (terminus).
    */
   endedBy?: RideEndedBy | null;
-  /** utólagos javítás ideje (unix)  utána a fel- és leszállás helye végleges */
+  /** utólagos javítás ideje (unix) */
   editedAt?: number | null;
+  /** utolsó módosítás ideje (unix): a szerveren a frissebb példány nyer */
+  updatedAt?: number | null;
+  /**
+   * még tart (vagy nem zárult le rendesen): a megadott fel- és leszállásból, a
+   * menetrendből és a késésből előre felvett menet, amit a lezárás pontosít
+   */
+  pending?: boolean | null;
   /** utólagos kiegészítés ideje (körbeutazásként meghosszabbítás, a késés pótlása)  a szerver ezt egy javított utazásnál is elfogadja */
   patchedAt?: number | null;
   /** a menet fordulóhurkos végállomáson ér véget (ülve maradva körbe lehet utazni) */
   loopEnd?: boolean | null;
 }
+
+/** a körbeutazás következő menete, ahogy a megadásakor látszott */
+export type LoopNextTrip = { tripId: string; route: string; color: string; text: string; headsign: string; serviceDate: string };
 
 export type RideEndedBy = "user" | "dest" | "away" | "terminus";
 export type RideSource = "auto" | "manual" | "later";
@@ -71,6 +81,9 @@ export interface LoopPlan {
   stopName: string | null;
   /** a következő menet, amelyből a megállót választotta (tájékoztató  a busz valódi folytatása dönt) */
   tripId: string | null;
+  next?: LoopNextTrip | null;
+  /** a következő menet előre felvett naplóbejegyzése (a folytatás ezt az azonosítót kapja) */
+  pendingId?: string | null;
 }
 
 export interface ActiveRide {
@@ -152,6 +165,8 @@ function emit() {
   for (const l of listeners) l();
 }
 
+const nowS = () => Math.round(Date.now() / 1000);
+
 function setRides(next: StoredRide[]) {
   rides = next.slice(0, MAX_LOCAL);
   write(RIDES_KEY, rides);
@@ -204,7 +219,56 @@ function closedRide(a: ActiveRide, end: RideEnd, chainId: string | null): Stored
     withBus: _with,
     ...rest
   } = a;
-  return { ...rest, ...end, chainId, synced: false };
+  return { ...rest, ...end, chainId, pending: null, updatedAt: nowS(), synced: false };
+}
+
+/** Az utazás (és körbeutazásnál a tervezett következő menet) előre felvett bejegyzései. */
+const pendingIdsOf = (a: ActiveRide) => [a.id, a.loopPlan?.pendingId].filter((x): x is string => Boolean(x));
+
+/**
+ * Előre felvétel: amint megvan a fel- és leszállás (vagy a körbeutazás megállója),
+ * a menet a naplóba kerül a menetrendből és a késésből, és a lezárás csak pontosítja.
+ * Így egy napokig nem nyitott app sem veszít el semmit.
+ */
+export function savePending(legs: readonly Ride[]) {
+  const same = (a: Ride, b: Ride) => {
+    const { updatedAt: _a, ...x } = a;
+    const { updatedAt: _b, synced: _s, ...y } = b as StoredRide;
+    return JSON.stringify(x) === JSON.stringify(y);
+  };
+  const changed = legs.filter((l) => {
+    const cur = rides.find((r) => r.id === l.id);
+    return !cur || (cur.pending && !same({ ...l, pending: true }, cur));
+  });
+  if (!changed.length) return;
+  const ids = new Set(changed.map((r) => r.id));
+  setRides(
+    [...changed.map((r): StoredRide => ({ ...r, pending: true, updatedAt: nowS(), synced: false })), ...rides.filter((r) => !ids.has(r.id))].sort(
+      (a, b) => b.boardedAt - a.boardedAt,
+    ),
+  );
+  void syncRides();
+}
+
+/** Előre felvett, de már nem tervezett menet (pl. a körbeutazás helyett itt szállt le). */
+export function dropPending(ids: readonly string[]) {
+  for (const id of ids) if (rides.some((r) => r.id === id && r.pending)) void deleteRide(id);
+}
+
+/** Van-e az aktív utazásnak előre felvett bejegyzése. */
+export const hasPending = (a: ActiveRide) => rides.some((r) => r.id === a.id && r.pending);
+
+/**
+ * Az app már nem tudja élőben lezárni az utazást (órákig zárva volt, a menete nem
+ * tölthető be): az előre felvett bejegyzések véglegesek, az aktív utazás megszűnik.
+ */
+export function abandonRide() {
+  if (!active) return;
+  const ids = new Set(pendingIdsOf(active));
+  setActive(null);
+  if (!rides.some((r) => ids.has(r.id) && r.pending)) return;
+  setRides(rides.map((r) => (ids.has(r.id) && r.pending ? { ...r, pending: null, endedBy: r.endedBy ?? "terminus", updatedAt: nowS(), synced: false } : r)));
+  void syncRides();
 }
 
 /** A leszállás helye ezen a meneten (egy előre megadott körbeutazás helyett). */
@@ -233,7 +297,7 @@ export type NextLeg = Pick<ActiveRide, "tripId" | "route" | "headsign" | "color"
 function nextLegRide(next: NextLeg, base: { serviceDate: string; vehicleId: string; detected: ActiveRide["detected"]; chainId: string; leg: number }, dest: LoopPlan | null): ActiveRide {
   return {
     ...next,
-    id: crypto.randomUUID(),
+    id: dest?.pendingId ?? crypto.randomUUID(),
     serviceDate: base.serviceDate,
     vehicleId: base.vehicleId,
     fromIdx: 0,
@@ -289,14 +353,14 @@ export function extendRideLive(legs: readonly Ride[], next: NextLeg): ActiveRide
  * „javítás”, így egy már javított utazáson is elmegy  a `patchedAt` jelzi a szervernek.
  */
 export function patchRides(patches: Readonly<Record<string, Partial<Omit<Ride, "id">>>>) {
-  const patchedAt = Math.round(Date.now() / 1000);
+  const patchedAt = nowS();
   if (!rides.some((r) => patches[r.id])) return;
-  setRides(rides.map((r) => (patches[r.id] ? { ...r, ...patches[r.id], patchedAt, synced: false } : r)).sort((a, b) => b.boardedAt - a.boardedAt));
+  setRides(rides.map((r) => (patches[r.id] ? { ...r, ...patches[r.id], patchedAt, updatedAt: patchedAt, synced: false } : r)).sort((a, b) => b.boardedAt - a.boardedAt));
   void syncRides();
 }
 
-/** Javítható-e még az utazás (körbeutazásnál bármelyik menete). */
-export const canFixRide = (legs: readonly Ride[]) => legs.length > 0 && legs.every((r) => !r.editedAt);
+/** Javítható-e az utazás: bármikor, kivéve amíg még tart. */
+export const canFixRide = (legs: readonly Ride[]) => legs.length > 0 && legs.every((r) => !r.pending);
 
 /**
  * Utólagos javítás: hol szállt fel és le. Körbeutazásnál az egész út egyszerre
@@ -306,10 +370,10 @@ export function fixRide(legIds: readonly string[], fixes: Readonly<Record<string
   const ids = new Set(legIds);
   const legs = rides.filter((r) => ids.has(r.id));
   if (!canFixRide(legs)) return false;
-  const editedAt = Math.round(Date.now() / 1000);
+  const editedAt = nowS();
   setRides(
     rides
-      .map((r) => (ids.has(r.id) ? { ...r, ...(fixes[r.id] ?? {}), editedAt, synced: false } : r))
+      .map((r) => (ids.has(r.id) ? { ...r, ...(fixes[r.id] ?? {}), editedAt, updatedAt: editedAt, synced: false } : r))
       .sort((a, b) => b.boardedAt - a.boardedAt),
   );
   void syncRides();
@@ -324,7 +388,7 @@ export function addRides(legs: readonly Ride[]) {
   if (!legs.length) return;
   const ids = new Set(legs.map((r) => r.id));
   setRides(
-    [...legs.map((r): StoredRide => ({ ...r, synced: false })), ...rides.filter((r) => !ids.has(r.id))].sort((a, b) => b.boardedAt - a.boardedAt),
+    [...legs.map((r): StoredRide => ({ ...r, updatedAt: nowS(), synced: false })), ...rides.filter((r) => !ids.has(r.id))].sort((a, b) => b.boardedAt - a.boardedAt),
   );
   void syncRides();
 }
@@ -363,9 +427,12 @@ export function groupJourneys(all: readonly Ride[]): Ride[][] {
   return out;
 }
 
-/** Mégsem szállt fel (téves felismerés): nyom nélkül eltűnik. */
+/** Mégsem szállt fel (téves felismerés): nyom nélkül eltűnik, az előre felvett bejegyzéseivel együtt. */
 export function cancelRide() {
+  if (!active) return;
+  const ids = pendingIdsOf(active);
   setActive(null);
+  dropPending(ids);
 }
 
 export async function deleteRide(id: string) {

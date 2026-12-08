@@ -7,7 +7,6 @@ import { delayLabel, delayTone } from "@/components/transit/DelayBar";
 import { getSession } from "@/lib/account";
 import { Button } from "@/components/ui/button";
 import { canFixRide, deleteRide, groupJourneys, syncRides, useRides, type Ride } from "@/lib/rides";
-import { serverNow } from "@/lib/realtime";
 import { RideAddSheet } from "./RideAddSheet";
 import { RideFixSheet } from "./RideFixSheet";
 import { RideStatsView } from "./RideStatsView";
@@ -20,7 +19,6 @@ const nf = new Intl.NumberFormat("hu-HU", { maximumFractionDigits: 1 });
 const DAY = new Intl.DateTimeFormat("hu-HU", { timeZone: "Europe/Budapest", month: "short", day: "numeric", weekday: "short" });
 const HM = new Intl.DateTimeFormat("hu-HU", { timeZone: "Europe/Budapest", hour: "2-digit", minute: "2-digit" });
 /** ennyi napra visszamenőleg lehet körbeutazással meghosszabbítani (a szerver két hetet ad a menetrendből) */
-const EXTEND_DAYS = 13;
 /** a plusz menetidő ettől látszik a sorban (mp) */
 const EXTRA_SHOWN_S = 60;
 
@@ -46,7 +44,6 @@ export function RidesPanel() {
   const journeys = useMemo(() => groupJourneys(rides), [rides]);
   const s = useMemo(() => rideStats(journeys), [journeys]);
   const unsynced = (rides as (Ride & { synced?: boolean })[]).filter((r) => !r.synced).length;
-  const extendFrom = Math.round(serverNow()) - EXTEND_DAYS * 86_400;
 
   return (
     <div className="space-y-4">
@@ -84,8 +81,8 @@ export function RidesPanel() {
               {journeys.slice(0, 200).map((legs) => {
                 const last = legs[legs.length - 1];
                 const onFix = canFixRide(legs) ? () => setFixing(legs) : undefined;
-                // Körbeutazásként meghosszabbítható: fordulóhurkos vonal (vagy menet), a menetrend még elérhető
-                const loopable = (last.loopEnd ?? loopRoutes.has(last.route)) && last.boardedAt >= extendFrom;
+                // Körbeutazásként bármikor meghosszabbítható, ha a menet vagy a vonal fordulóhurkos
+                const loopable = !last.pending && (Boolean(last.loopEnd) || loopRoutes.has(last.route));
                 const onExtend = loopable ? () => setAdding(legs) : undefined;
                 return <JourneyRow key={legs[0].id} legs={legs} onFix={onFix} onExtend={onExtend} />;
               })}
@@ -179,6 +176,7 @@ function JourneyRow({ legs, onFix, onExtend }: { legs: Ride[]; onFix?: () => voi
           {meters ? <span>{nf.format(meters / 1000)} km</span> : null}
           <DelayFacts legs={legs} />
           {legs.every((r) => r.detected === "later") ? <span className="rounded bg-muted px-1">utólag</span> : null}
+          {legs.some((r) => r.pending) ? <span className="rounded bg-primary/15 px-1 font-semibold text-primary">úton</span> : null}
         </p>
       </div>
       <span className="flex shrink-0 items-center">
