@@ -11,6 +11,10 @@
  * Egyetlen lassú áthaladás nem elég (egy busz kerekesszékes utast vesz fel,
  * lámpát kap): ahhoz erősebb lassulás kell. A rövid szakaszok arányát a
  * minimális többletidő szűri (30 mp helyett 50 nem dugó).
+ *
+ * A menetrend előtt járó busz kivár (Újgyőri főtér, piac): lassan gurul vagy
+ * a megálló előtt áll, ami nem forgalom. Csak a késésben lévő busz lassulása
+ * számít, mert dugóban a busz késik.
  */
 
 export const TRAFFIC = {
@@ -27,14 +31,16 @@ export const TRAFFIC = {
   SINGLE_MIN_EXCESS_S: 75,
   /** bent ragadt busz: legalább ennyivel tovább tart neki (mp) */
   STUCK_MIN_EXCESS_S: 90,
+  /** ennyi késés alatt a busz kivárhat, a lassúsága nem dugó (mp) */
+  MIN_LATE_S: 60,
   /** ennél a lassulásnál a legsötétebb vörös */
   MAX_RATIO: 3,
 } as const;
 
-/** egy átért busz egy szakaszon */
-export type TrafficObs = { endTs: number; travelS: number; typicalS: number };
-/** egy most a szakaszon haladó busz: mióta van úton (mp) */
-export type TrafficStuck = { elapsedS: number; typicalS: number };
+/** egy átért busz egy szakaszon; `lateS`: késése a szakasz végén */
+export type TrafficObs = { endTs: number; travelS: number; typicalS: number; lateS: number };
+/** egy most a szakaszon haladó busz: mióta van úton (mp); `lateS`: mennyivel járt le a következő megálló menetrendi ideje */
+export type TrafficStuck = { elapsedS: number; typicalS: number; lateS: number };
 
 export type SegmentCongestion = {
   /** hányszor lassabb a szokásosnál */
@@ -60,7 +66,7 @@ function median(a: number[]): number {
 /** Egy szakasz mostani torlódása, vagy `null`, ha nincs érdemi lassulás. */
 export function segmentCongestion(obs: readonly TrafficObs[], stuck: readonly TrafficStuck[], now: number): SegmentCongestion | null {
   const recent = obs
-    .filter((o) => o.typicalS > 0 && o.endTs <= now && now - o.endTs <= TRAFFIC.WINDOW_S)
+    .filter((o) => o.typicalS > 0 && o.lateS >= TRAFFIC.MIN_LATE_S && o.endTs <= now && now - o.endTs <= TRAFFIC.WINDOW_S)
     .sort((a, b) => b.endTs - a.endTs)
     .slice(0, TRAFFIC.RECENT_N);
 
@@ -80,7 +86,7 @@ export function segmentCongestion(obs: readonly TrafficObs[], stuck: readonly Tr
 
   let stuckN = 0;
   for (const s of stuck) {
-    if (s.typicalS <= 0) continue;
+    if (s.typicalS <= 0 || s.lateS < TRAFFIC.MIN_LATE_S) continue;
     const ex = s.elapsedS - s.typicalS;
     const r = s.elapsedS / s.typicalS;
     if (ex < TRAFFIC.STUCK_MIN_EXCESS_S || r < TRAFFIC.MIN_RATIO) continue;

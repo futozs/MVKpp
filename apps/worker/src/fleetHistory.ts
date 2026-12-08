@@ -141,8 +141,9 @@ async function buildBoardAt({ feeds, forecaster }: Deps, t: number): Promise<Boa
  */
 async function segmentsAt(forecaster: DelayForecaster, day: ServiceDay, t: number): Promise<FleetSegment[]> {
   const midnight = localMidnightUnix(day.iso);
-  const rows = await sql<{ f: string; to: string; ts: number; travel_s: number }>(
-    `SELECT from_stop AS f, to_stop AS "to", extract(epoch FROM ts)::int AS ts, travel_s FROM segment_run
+  const rows = await sql<{ f: string; to: string; ts: number; travel_s: number; late_s: number }>(
+    `SELECT from_stop AS f, to_stop AS "to", extract(epoch FROM ts)::int AS ts, travel_s,
+            coalesce(entry_delay_s, 0) + travel_s - sched_s AS late_s FROM segment_run
       WHERE ts BETWEEN to_timestamp($1) - make_interval(secs => $2::int) AND to_timestamp($1) AND run_key NOT LIKE '%:%'`,
     [t, TRAFFIC.WINDOW_S + 3600],
   );
@@ -151,7 +152,7 @@ async function segmentsAt(forecaster: DelayForecaster, day: ServiceDay, t: numbe
     const typicalS = forecaster.typicalTravel(r.f, r.to, day.iso, r.ts - midnight);
     if (!typicalS || r.ts + r.travel_s > t) continue;
     const k = `${r.f}|${r.to}`;
-    obs.set(k, [...(obs.get(k) ?? []), { endTs: r.ts + r.travel_s, travelS: r.travel_s, typicalS }]);
+    obs.set(k, [...(obs.get(k) ?? []), { endTs: r.ts + r.travel_s, travelS: r.travel_s, typicalS, lateS: r.late_s }]);
   }
   const paths = segmentPaths(day.feed);
   const name = (id: string) => day.feed.stops.get(id)?.name ?? id;

@@ -4,7 +4,7 @@
  * dönti el, hol áll be az út. Az átért buszok mellett a most bent ragadtakat
  * is nézzük, így a dugó azonnal látszik.
  */
-import { nowUnix, segmentCongestion, segmentPaths, TRAFFIC, type CongestedLink, type SegmentCongestion, type StopEventOut, type TrafficObs, type TrafficStuck } from "@mvk/core";
+import { localMidnightUnix, nowUnix, segmentCongestion, segmentPaths, TRAFFIC, type CongestedLink, type SegmentCongestion, type StopEventOut, type TrafficObs, type TrafficStuck } from "@mvk/core";
 import type { Engine } from "./engine.ts";
 import type { DelayForecaster } from "./forecast.ts";
 
@@ -41,7 +41,7 @@ export class TrafficMonitor {
       if (typical && travel > 0) {
         const k = `${prev.stopId}|${e.stopId}`;
         const list = this.obs.get(k) ?? [];
-        list.push({ endTs: e.arrTs, travelS: travel, typicalS: typical });
+        list.push({ endTs: e.arrTs, travelS: travel, typicalS: typical, lateS: e.delayS });
         // csak a friss mérések kellenek
         while (list.length > 12 || (list.length && e.arrTs - list[0].endTs > TRAFFIC.WINDOW_S)) list.shift();
         this.obs.set(k, list);
@@ -89,7 +89,8 @@ export class TrafficMonitor {
       const elapsed = now - (ev.depTs ?? ev.arrTs);
       if (elapsed <= 0) continue;
       const k = `${ev.stopId}|${next.stopId}`;
-      stuck.set(k, [...(stuck.get(k) ?? []), { elapsedS: elapsed, typicalS: typical }]);
+      const lateS = now - (localMidnightUnix(run.serviceDate) + next.arr);
+      stuck.set(k, [...(stuck.get(k) ?? []), { elapsedS: elapsed, typicalS: typical, lateS }]);
     }
 
     const segments: TrafficSegment[] = [];

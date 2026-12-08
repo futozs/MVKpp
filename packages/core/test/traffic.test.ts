@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { segmentCongestion, TRAFFIC } from "../src/traffic.ts";
 
 const NOW = 1_800_000_000;
-const ob = (agoS: number, travelS: number, typicalS = 100) => ({ endTs: NOW - agoS, travelS, typicalS });
+const ob = (agoS: number, travelS: number, typicalS = 100, lateS = 300) => ({ endTs: NOW - agoS, travelS, typicalS, lateS });
 
 describe("élő forgalom szakaszonként", () => {
   it("szokásos tempónál nincs jelzés", () => {
@@ -32,14 +32,20 @@ describe("élő forgalom szakaszonként", () => {
   });
 
   it("a most bent ragadt busz azonnal jelez, még mielőtt átérne", () => {
-    const c = segmentCongestion([ob(600, 105)], [{ elapsedS: 280, typicalS: 100 }], NOW)!;
+    const c = segmentCongestion([ob(600, 105)], [{ elapsedS: 280, typicalS: 100, lateS: 200 }], NOW)!;
     expect(c.stuck).toBe(1);
     expect(c.ratio).toBeCloseTo(2.8, 1);
-    expect(segmentCongestion([], [{ elapsedS: 160, typicalS: 100 }], NOW)).toBeNull(); // csak 60 mp-cel lassabb
+    expect(segmentCongestion([], [{ elapsedS: 160, typicalS: 100, lateS: 200 }], NOW)).toBeNull(); // csak 60 mp-cel lassabb
   });
 
   it("a szín-szint 0 (citrom) és 1 (sötétvörös) között", () => {
     expect(segmentCongestion([ob(60, 140), ob(120, 140)], [], NOW)!.level).toBeLessThan(0.1);
     expect(segmentCongestion([ob(60, 400), ob(120, 450)], [], NOW)!.level).toBe(1);
+  });
+
+  it("a menetrend előtt járó, kiváró busz lassúsága nem dugó", () => {
+    expect(segmentCongestion([ob(60, 300, 100, 0), ob(300, 280, 100, -60)], [], NOW)).toBeNull();
+    expect(segmentCongestion([], [{ elapsedS: 300, typicalS: 100, lateS: 20 }], NOW)).toBeNull();
+    expect(segmentCongestion([ob(60, 300, 100, 240), ob(300, 280, 100, 180)], [], NOW)).not.toBeNull();
   });
 });
