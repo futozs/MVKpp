@@ -54,8 +54,8 @@ let pullAgain = false;
 const SYNC_TIMEOUT_MS = 15_000;
 const listeners = new Set<(s: SyncStatus) => void>();
 
-export type SyncStatus = { state: "off" | "idle" | "syncing" | "error"; lastSyncAt: string | null; pendingRemote: boolean; error?: string };
-let status: SyncStatus = { state: "off", lastSyncAt: null, pendingRemote: false };
+export type SyncStatus = { state: "off" | "idle" | "syncing" | "error"; lastSyncAt: string | null; error?: string };
+let status: SyncStatus = { state: "off", lastSyncAt: null };
 
 function setStatus(p: Partial<SyncStatus>) {
   status = { ...status, ...p };
@@ -234,8 +234,34 @@ export async function pull(opts: { full?: boolean } = {}): Promise<string[]> {
 function announce(keys: string[]) {
   window.dispatchEvent(new CustomEvent("mvk-sync-applied", { detail: keys }));
   for (const k of keys) window.dispatchEvent(new CustomEvent("mvk-pref-change", { detail: k }));
-  if (document.visibilityState === "hidden") location.reload();
-  else setStatus({ pendingRemote: true });
+  reloadWhenIdle();
+}
+
+/** ennyi ideig nem nyúlt az apphoz, akkor tölthető újra észrevétlenül (ms) */
+const IDLE_RELOAD_MS = 4000;
+let reloadArmed = false;
+
+/**
+ * Az app nagy része induláskor olvas a localStorage-ból: a másik eszközön
+ * módosított beállítások újratöltéssel jutnak érvényre. Rejtett lapon azonnal,
+ * különben amint a felhasználó pár másodpercig nem nyúl semmihez (és nem gépel).
+ */
+function reloadWhenIdle() {
+  if (document.visibilityState === "hidden") return location.reload();
+  if (reloadArmed) return;
+  reloadArmed = true;
+  let timer = 0;
+  const typing = () => {
+    const el = document.activeElement;
+    return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable);
+  };
+  const arm = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => (typing() ? arm() : location.reload()), IDLE_RELOAD_MS);
+  };
+  for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) window.addEventListener(ev, arm, { passive: true });
+  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && location.reload());
+  arm();
 }
 
 /** Indítás (egyszer, az app gyökeréből). */
@@ -289,7 +315,7 @@ export async function onLoggedIn(): Promise<void> {
 export function onLoggedOut(): void {
   realtime.authenticate(null, deviceId());
   writeMeta({ lastPull: null, stamps: {}, dirty: [] });
-  setStatus({ state: "off", lastSyncAt: null, pendingRemote: false });
+  setStatus({ state: "off", lastSyncAt: null });
   // Közös eszközön a következő felhasználó ne lássa (és ne töltse fel a saját fiókjába) az előző utazásait.
   window.dispatchEvent(new CustomEvent("mvk-rides-reset"));
 }

@@ -11,7 +11,6 @@ import { api } from "@/services/api";
 import { Header } from "@/components/layout/Header";
 import { MobileHeader, MobileTabBar } from "@/components/layout/MobileHeader";
 import { InstallBanner } from "@/components/layout/InstallBanner";
-import { SyncBanner } from "@/components/layout/SyncBanner";
 import { TransitMap } from "@/components/map/TransitMap";
 import { MultiStopDashboard } from "@/components/multistop/MultiStopDashboard";
 import { StopDetailDrawer } from "@/components/stops/StopDetailDrawer";
@@ -430,7 +429,6 @@ export function App() {
           />
 
           <InstallBanner />
-          <SyncBanner />
           <RegionalIntroBanner />
 
           <div className="flex-1 flex overflow-hidden relative">
