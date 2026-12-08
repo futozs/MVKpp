@@ -341,6 +341,16 @@ export type IncidentV3 = {
   detail: string | null;
   evidence: Record<string, unknown>;
 };
+export type CancellationsV3 = {
+  from: string;
+  to: string;
+  /** az első nap, amióta van törlési adat */
+  first: string | null;
+  days: { d: string; n: number; trips: number | null }[];
+  routes: { r: string; color: string | null; text: string | null }[];
+  /** d: nap, r: vonal, ts: menetrendi indulás (unix), h: célállomás */
+  list: { d: string; r: string | null; ts: number; h: string | null }[];
+};
 export type IncidentsV3 = { from: string; to: string; incidents: IncidentV3[]; byDay: { service_date: string; kind: string; n: number }[] };
 
 /** egy kiértékelt csoport: hány jóslat, ebből hány talált */
@@ -411,6 +421,7 @@ export const statsV3 = {
   regional: (days: number, modes: string) => getRoot<RegionalStats>(`/v3/stats/regional?days=${days}${modes ? `&modes=${modes}` : ""}`),
   network: (daytype: number, days: number, fromHour: number, toHour: number) =>
     getRoot<NetworkProfile>(`/v3/stats/network?daytype=${daytype}&days=${days}&fromHour=${fromHour}&toHour=${toHour}`),
+  cancellations: (from: string, to: string) => getRoot<CancellationsV3>(`/v3/cancellations?from=${from}&to=${to}`),
   incidents: (from: string, to: string, kind?: string, minConfidence = 50) =>
     getRoot<IncidentsV3>(`/v3/incidents?from=${from}&to=${to}&minConfidence=${minConfidence}${kind ? `&kind=${kind}` : ""}`),
   days: () => getRoot<{ days: string[] }>(`/v3/stats/days`),

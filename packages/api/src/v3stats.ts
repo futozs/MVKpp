@@ -113,6 +113,40 @@ const routes: Route[] = [
   }),
 
   /**
+   * Az MVK hivatalos törlései egy időszakra, mind (nincs felső korlát): naponta,
+   * vonalanként, óránként, és a menetek listája. `first`: az első nap, amióta van adat.
+   */
+  route("GET", "/v3/cancellations", async (_req, _p, url) => {
+    const to = isoDate(url.searchParams.get("to")) ?? today();
+    // ?from=all: az első naptól, amióta van törlési adat
+    const all = url.searchParams.get("from") === "all";
+    const first = (await sqlOne<{ d: string | null }>(`SELECT min(service_date)::text AS d FROM incident WHERE kind = 'cancelled'`))?.d ?? null;
+    const from = (all ? first : isoDate(url.searchParams.get("from"))) ?? shiftIso(to, -29);
+    const data = await cached(`cancellations:${from}:${to}`, to >= today() ? 5 * 60_000 : 6 * 3600_000, async () => {
+      const list = await sql<{ d: string; r: string | null; ts: number; h: string }>(
+        `SELECT service_date::text AS d, route_short AS r, extract(epoch FROM started_at)::int AS ts, detail AS h
+           FROM incident WHERE kind = 'cancelled' AND service_date BETWEEN $1 AND $2 ORDER BY started_at DESC`,
+        [from, to],
+      );
+      const days = await sql<{ d: string; n: number; trips: number | null }>(
+        `SELECT g.d::date::text AS d, count(i.*)::int AS n, sd.n_trips AS trips
+           FROM generate_series($1::date, $2::date, interval '1 day') AS g(d)
+           LEFT JOIN incident i ON i.service_date = g.d::date AND i.kind = 'cancelled'
+           LEFT JOIN service_day sd ON sd.service_date = g.d::date
+          GROUP BY 1, sd.n_trips ORDER BY 1`,
+        [from, to],
+      );
+      const routes = await sql<{ r: string; color: string | null; text: string | null }>(
+        `SELECT DISTINCT i.route_short AS r, ro.color, ro.text_color AS text FROM incident i LEFT JOIN route ro USING (route_short)
+          WHERE i.kind = 'cancelled' AND i.service_date BETWEEN $1 AND $2 AND i.route_short IS NOT NULL`,
+        [from, to],
+      );
+      return { from, to, first, days, routes, list };
+    });
+    return json(data);
+  }),
+
+  /**
    * Rendszám-jóslás pontossága: a 30 / 15 / 5 perccel az indulás előtt
    * rögzített jóslatok, ahogy a menet tényleges indulásakor kiértékeltük őket.
    */

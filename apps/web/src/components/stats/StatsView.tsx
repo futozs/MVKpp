@@ -167,7 +167,7 @@ export function StatsView({
           {panel === "vehicle" && (
             <VehiclePanel onFocusVehicle={onFocusVehicle} routes={routes} />
           )}
-          {panel === "incident" && <IncidentPanel routes={mvkRoutes} onOpenDisruptions={onOpenDisruptions} />}
+          {panel === "incident" && <IncidentPanel onOpenDisruptions={onOpenDisruptions} />}
           {panel === "route" && <RoutePanel routes={routes} />}
           {panel === "stop" && <StopPanel stops={stops} />}
           {panel === "network" && <NetworkPanel />}
