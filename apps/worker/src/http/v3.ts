@@ -361,7 +361,14 @@ export function registerV3(r: Router, ctx: Ctx) {
    * Forda-tábla: buszonként a mai menetek (lefutott / futó) és a forda-terv
    * szerinti következők. Idők a szolgáltatási nap kezdetétől, másodpercben.
    */
-  r.get("/engine/blocks", (req, res) => {
+  r.get("/engine/blocks", async (req, res) => {
+    // Egy korábbi nap forda-táblája az adatbázisból (lefutott menetek, terv nélkül).
+    const asked = req.query.get("date");
+    if (asked && asked !== engine.today) {
+      if (!isPlausibleIso(asked, engine.today) || asked > engine.today) throw new HttpError(400, "érvénytelen ?date=");
+      const data = await cached(`blocks:v1:${asked}`, 30 * DAY_S, () => pastBlocks(feeds, asked));
+      return sendJson(req, res, 200, data, { "cache-control": "public, max-age=3600" });
+    }
     const iso = engine.today;
     const day = feeds.cachedDay(iso);
     if (!day) throw new HttpError(503, "még nincs betöltve a mai menetrend");
@@ -473,6 +480,44 @@ export function historyPrefixes(raw: string | null): { mvk: boolean; feeds: stri
   const feeds = [...(modes.has("coach") ? ["hkir"] : []), ...(modes.has("rail") ? ["1"] : [])];
   const mvk = modes.has("bus") || modes.has("tram");
   return { mvk, feeds, key: `${mvk ? "m" : ""}${feeds.join("+")}` };
+}
+
+/** Egy lezárt nap forda-táblája: járművenként a lefutott menetek, a trip_run-ból. */
+async function pastBlocks(feeds: Ctx["feeds"], iso: string) {
+  const day = await feeds.mvkServiceDay(iso);
+  const midnight = localMidnightUnix(iso);
+  const rows = await sql<{
+    vehicle_id: string; trip_id: string; route_short: string; route_id: string | null; headsign: string | null; sched_start_s: number; sched_end_s: number;
+    as: number | null; ae: number | null; status: string; d: number | null;
+  }>(
+    `SELECT vehicle_id, trip_id, route_short, route_id, headsign, sched_start_s, sched_end_s,
+            extract(epoch FROM actual_start)::int AS "as", extract(epoch FROM coalesce(actual_end, last_seen_at))::int AS ae, status,
+            coalesce(end_delay_s, last_delay_s) AS d
+       FROM trip_run WHERE service_date = $1 AND status <> 'aborted' AND vehicle_id NOT LIKE '%:%'
+      ORDER BY vehicle_id, sched_start_s`,
+    [iso],
+  );
+  type Row = { id: string; kind: "bus" | "tram"; runs: unknown[]; plan: unknown[]; first: number };
+  const byVehicle = new Map<string, Row>();
+  for (const x of rows) {
+    const tram = day ? day.feed.routes.get(x.route_id ?? "")?.type === "900" : /^\d*A?V$/.test(x.route_short);
+    let r = byVehicle.get(x.vehicle_id);
+    if (!r) byVehicle.set(x.vehicle_id, (r = { id: x.vehicle_id, kind: tram ? "tram" : "bus", runs: [], plan: [], first: Infinity }));
+    r.first = Math.min(r.first, x.sched_start_s);
+    r.runs.push({
+      t: x.trip_id,
+      r: x.route_short,
+      h: x.headsign ?? "",
+      s: x.sched_start_s,
+      e: x.sched_end_s,
+      as: x.as == null ? null : x.as - midnight,
+      ae: x.ae == null ? null : x.ae - midnight,
+      st: x.status === "running" ? "complete" : x.status,
+      d: x.d,
+    });
+  }
+  const vehicles = [...byVehicle.values()].sort((a, b) => a.first - b.first || a.id.localeCompare(b.id, "hu", { numeric: true })).map(({ first: _f, ...r }) => r);
+  return { date: iso, midnight, now: null, vehicles };
 }
 
 /** alakzat → vonal feedenként (a régi pingek vonalának visszakereséséhez) */

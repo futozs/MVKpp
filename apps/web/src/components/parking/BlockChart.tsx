@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { API_BASE } from "@/lib/apiBase";
+import { serviceNow } from "@/lib/serviceDay";
+import { shiftDate } from "@/services/statsApi";
 import { cn } from "@/lib/utils";
 import type { FleetKind } from "@/services/parkingApi";
 import { hmOfDaySec } from "./format";
@@ -9,7 +12,8 @@ import { displayVehicleId } from "@/lib/modes";
 type BlockRun = { t: string; r: string; h: string; s: number; e: number; as: number | null; ae: number | null; st: string; d: number | null };
 type BlockPlan = { t: string; r: string; h: string; s: number; e: number; c: number | null };
 type BlockRow = { id: string; kind: FleetKind; runs: BlockRun[]; plan: BlockPlan[] };
-type Blocks = { date: string; midnight: number; now: number; vehicles: BlockRow[] };
+/** `now`: a nap eleje óta eltelt mp (korábbi napnál null) */
+type Blocks = { date: string; midnight: number; now: number | null; vehicles: BlockRow[] };
 
 const REFRESH_MS = 60_000;
 type SortMode = "route" | "first" | "id";
@@ -49,25 +53,56 @@ const ROW_H = 30;
 const LEFT_W = 64;
 const HOUR = 3600;
 
-function useBlocks() {
-  const [data, setData] = useState<Blocks | null>(null);
-  const [error, setError] = useState<string | null>(null);
+/** A nap forda-táblája: a mai élőben frissül, a korábbi egyszer töltődik be. */
+function useBlocks(date: string, today: string) {
+  const [state, setState] = useState<{ date: string; data: Blocks | null; error: string | null } | null>(null);
   useEffect(() => {
     let alive = true;
+    const live = date === today;
     const load = () =>
-      fetch(`${API_BASE}/engine/blocks`, { cache: "no-store" })
+      fetch(`${API_BASE}/engine/blocks${live ? "" : `?date=${date}`}`, { cache: live ? "no-store" : "default" })
         .then((r) => (r.ok ? (r.json() as Promise<Blocks>) : Promise.reject(new Error(`HTTP ${r.status}`))))
-        .then((d) => alive && (setData(d), setError(null)))
-        .catch((e: Error) => alive && setError(e.message));
+        .then((d) => alive && setState({ date, data: d, error: null }))
+        .catch((e: Error) => alive && setState((p) => ({ date, data: p?.date === date ? p.data : null, error: e.message })));
     void load();
+    if (!live) return () => void (alive = false);
     const t = setInterval(load, REFRESH_MS);
     return () => {
       alive = false;
       clearInterval(t);
     };
-  }, []);
-  return { data, error };
+  }, [date, today]);
+  return state?.date === date ? { data: state.data, error: state.error } : { data: null, error: null };
 }
+
+const csvCell = (v: string | number | null) => {
+  const t = v == null ? "" : String(v);
+  return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+
+/** A látható járművek lefutott menetei CSV-ben (pontosvesszővel, ahogy a magyar Excel nyitja). */
+function exportCsv(data: Blocks, rows: BlockRow[]) {
+  const hm = (sec: number | null) => (sec == null ? null : hmOfDaySec(sec));
+  const head = ["Nap", "Rendszám", "Vonal", "Cél", "Menetrendi indulás", "Menetrendi érkezés", "Tényleges indulás", "Tényleges érkezés", "Késés a végén (perc)", "Állapot", "Menet"];
+  const STATUS: Record<string, string> = { complete: "lefutott", partial: "részben látott", running: "fut" };
+  const lines = [head.join(";")];
+  for (const v of [...rows].sort((a, b) => byNumeric(a.id, b.id))) {
+    for (const r of v.runs) {
+      lines.push(
+        [data.date, displayVehicleId(v.id), r.r, r.h, hm(r.s), hm(r.e), hm(r.as), hm(r.ae), r.d == null ? null : Math.round(r.d / 60), STATUS[r.st] ?? r.st, r.t].map(csvCell).join(";"),
+      );
+    }
+  }
+  const blob = new Blob([`\uFEFF${lines.join("\r\n")}`], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `fordatabla-${data.date}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+const DAY_LABEL = new Intl.DateTimeFormat("hu-HU", { timeZone: "UTC", month: "short", day: "numeric", weekday: "short" });
+const dayLabel = (iso: string) => DAY_LABEL.format(new Date(`${iso}T12:00:00Z`));
 
 /**
  * Forda-tábla: a flotta napja egy idővonalon. Teli sáv = lefutott vagy épp
@@ -75,7 +110,9 @@ function useBlocks() {
  * menet; minél halványabb, annál bizonytalanabb a tipp.
  */
 export function BlockChart({ lookup, kind, query, onSelect }: { lookup: RouteLookup; kind: "all" | FleetKind; query: string; onSelect: (id: string) => void }) {
-  const { data, error } = useBlocks();
+  const today = serviceNow().iso;
+  const [date, setDate] = useState(today);
+  const { data, error } = useBlocks(date, today);
   const scroller = useRef<HTMLDivElement>(null);
   const [ppm, setPpm] = useState(() => (window.innerWidth < 640 ? 2 : 3));
   const [sort, setSort] = useState<SortMode>("route");
@@ -101,16 +138,44 @@ export function BlockChart({ lookup, kind, query, onSelect }: { lookup: RouteLoo
   const groups = useMemo(() => groupRows(rows, sort), [rows, sort]);
   const width = x(t1);
 
-  // Első betöltéskor a „most” legyen középen.
-  const centered = useRef(false);
+  // Betöltéskor a „most” (korábbi napnál a reggeli csúcs) legyen középen.
+  const centered = useRef<string | null>(null);
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (!el || !data || centered.current) return;
-    el.scrollLeft = Math.max(0, x(data.now) - (el.clientWidth - LEFT_W) / 2);
-    centered.current = true;
+    if (!el || !data || centered.current === data.date) return;
+    el.scrollLeft = Math.max(0, x(data.now ?? 7 * HOUR) - (el.clientWidth - LEFT_W) / 2);
+    centered.current = data.date;
   });
 
-  if (!data) return <p className="rounded-2xl border border-dashed border-border px-6 py-12 text-center text-sm text-muted-foreground">{error ?? "A forda-tábla betöltése…"}</p>;
+  const dayNav = (
+    <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/60 p-0.5" role="group" aria-label="Nap">
+      <button type="button" aria-label="Előző nap" onClick={() => setDate((d) => shiftDate(d, -1))} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground">
+        <ChevronLeft className="h-4 w-4" />
+      </button>
+      <label className="relative">
+        <span className="block px-1.5 text-xs font-semibold">{date === today ? "Ma" : dayLabel(date)}</span>
+        <input
+          type="date"
+          aria-label="Nap kiválasztása"
+          value={date}
+          max={today}
+          onChange={(e) => e.target.value && setDate(e.target.value > today ? today : e.target.value)}
+          className="absolute inset-0 cursor-pointer opacity-0"
+        />
+      </label>
+      <button type="button" aria-label="Következő nap" disabled={date >= today} onClick={() => setDate((d) => shiftDate(d, 1))} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30">
+        <ChevronRight className="h-4 w-4" />
+      </button>
+    </div>
+  );
+
+  if (!data)
+    return (
+      <section className="space-y-3">
+        <div className="flex justify-end">{dayNav}</div>
+        <p className="rounded-2xl border border-dashed border-border px-6 py-12 text-center text-sm text-muted-foreground">{error ?? "A forda-tábla betöltése…"}</p>
+      </section>
+    );
 
   const hours = Array.from({ length: (t1 - t0) / HOUR + 1 }, (_, i) => t0 + i * HOUR);
   return (
@@ -119,9 +184,19 @@ export function BlockChart({ lookup, kind, query, onSelect }: { lookup: RouteLoo
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-5 rounded-sm bg-foreground/70" /> lefutott / fut</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-5 rounded-sm border border-dashed border-foreground/70" /> tipp (forda-terv)</span>
-          <span className="flex items-center gap-1.5"><span className="h-3 w-0.5 bg-primary" /> most</span>
+          {data.now != null ? <span className="flex items-center gap-1.5"><span className="h-3 w-0.5 bg-primary" /> most</span> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+        {dayNav}
+        <button
+          type="button"
+          onClick={() => exportCsv(data, rows)}
+          disabled={!rows.length}
+          title="A látható járművek menetei CSV-ben"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
+        >
+          <Download className="h-3.5 w-3.5" /> CSV
+        </button>
         <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/60 p-0.5" role="group" aria-label="Rendezés">
           {SORTS.map((o) => (
             <button key={o.id} type="button" aria-pressed={sort === o.id} onClick={() => setSort(o.id)} className={cn("rounded-md px-2 py-1 text-xs font-semibold", sort === o.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")}>
@@ -167,7 +242,7 @@ export function BlockChart({ lookup, kind, query, onSelect }: { lookup: RouteLoo
               <div className="relative flex-1">
                 {v.runs.map((r) => {
                   const s = r.as ?? r.s;
-                  const e = r.ae ?? (r.st === "running" ? Math.max(data.now, s + 60) : r.e);
+                  const e = r.ae ?? (r.st === "running" && data.now != null ? Math.max(data.now, s + 60) : r.e);
                   return <Bar key={`r-${r.t}`} left={x(s)} width={x(e) - x(s)} route={r.r} lookup={lookup} solid running={r.st === "running"} title={`${r.r} · ${r.h} · ${hmOfDaySec(s)}–${hmOfDaySec(e)}${r.d != null ? ` · ${r.d >= 60 ? `+${Math.round(r.d / 60)}` : r.d <= -60 ? Math.round(r.d / 60) : "±0"} perc` : ""}`} />;
                 })}
                 {v.plan.map((p) => (
@@ -179,9 +254,9 @@ export function BlockChart({ lookup, kind, query, onSelect }: { lookup: RouteLoo
             </div>
           ))}
           {/* most-vonal */}
-          <div className="pointer-events-none absolute bottom-0 top-7 z-[5] w-0.5 bg-primary/80" style={{ left: LEFT_W + x(data.now) }} />
+          {data.now != null ? <div className="pointer-events-none absolute bottom-0 top-7 z-[5] w-0.5 bg-primary/80" style={{ left: LEFT_W + x(data.now) }} /> : null}
         </div>
-        {!rows.length ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">Nincs ilyen jármű.</p> : null}
+        {!rows.length ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">{data.vehicles.length ? "Nincs ilyen jármű." : "Erről a napról nincs adat."}</p> : null}
       </div>
     </section>
   );
