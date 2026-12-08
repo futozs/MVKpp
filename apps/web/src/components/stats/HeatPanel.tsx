@@ -92,9 +92,6 @@ export function HeatPanel({ routes }: { routes: Route[] }) {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tight sm:text-xl">Hőtérkép</h2>
-            <p className="mt-0.5 max-w-2xl text-[12.5px] text-muted-foreground">
-              Hol és mikor késnek a buszok  a lezárt napok mért megálló-időiből, mediánnal (egy-egy kiugró menet nem torzít).
-            </p>
           </div>
           <div role="tablist" aria-label="Nézet" className="flex gap-1 rounded-xl border border-border bg-muted/40 p-1">
             {VIEWS.map((v) => (
@@ -160,7 +157,7 @@ export function HeatPanel({ routes }: { routes: Route[] }) {
           </ChartFrame>
         </>
       ) : (
-        <ChartFrame title="Városi hőtérkép" hint="megállóközönként: mennyi időt veszít a busz a menetrendhez képest">
+        <ChartFrame title="Városi hőtérkép" hint="időveszteség megállóközönként">
           <QueryBoundary query={cityQ} empty={(d) => d.segments.length === 0}>
             {(d) => (
               <Suspense fallback={<p className="py-10 text-center font-mono text-xs text-muted-foreground">Térkép betöltése…</p>}>

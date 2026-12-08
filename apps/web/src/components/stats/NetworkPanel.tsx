@@ -83,7 +83,7 @@ export function NetworkPanel() {
 
               <ChartFrame
                 title="Átlagos késés a nap folyamán"
-                hint={`Megállónkénti érkezés a menetrendhez képest, az elmúlt ${d.days} nap ${dayType.on}. Pontos = 1 perc sietés és 5 perc késés között.`}
+                hint={`${d.days} nap, ${dayType.on}`}
               >
                 <BarChart
                   unit="p"
@@ -103,7 +103,7 @@ export function NetworkPanel() {
                 <PillPicker ariaLabel="Napszak" value={win} onChange={(v) => setWin(v as typeof win)} items={WINDOWS.map((x) => ({ id: x.id, label: x.label, sub: x.sub }))} />
                 <ChartFrame
                   title="Hol lassul be a forgalom"
-                  hint={`${w.label} (${w.sub} óra) · megállóközök, ahol a buszok a menetrendnél a legtöbbet lassabbak (medián menetidő − menetrendi idő)`}
+                  hint={`${w.label}, ${w.sub} óra`}
                 >
                   {d.slow.length ? (
                     <RankBars

@@ -101,10 +101,6 @@ export function PredictionOverview() {
           >
             Rendszám-jóslás
           </h2>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-            Melyik busz viszi a még el nem indult menetet: a 30, 15 és 5 perccel
-            előtte adott tippek, ahogy a menet indulásakor kiderült.
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <PillPicker<RangeId>
@@ -183,7 +179,7 @@ export function PredictionOverview() {
               <div ref={listRef} className="scroll-mt-4">
                 <ChartFrame
                   title="Tippek menetenként"
-                  hint={`A legutóbbi ${nf.format(d.trips.length)} kiértékelt menet. Az áthúzott rendszám a téves tipp.`}
+                  hint={`${nf.format(d.trips.length)} menet`}
                 >
                   <PredictionTripList
                     trips={d.trips}
@@ -263,7 +259,7 @@ function CalibrationChart({ d }: { d: PredictionOverviewData }) {
   return (
     <ChartFrame
       title="Mennyit ér a bizonyosság?"
-      hint="Bizonyosság-sávonként a tényleges találati arány. A 80%-os tippnek kb. 80%-ban kell bejönnie."
+      hint="ígért vs. tényleges találat"
     >
       <BarChart
         unit="%"
@@ -280,8 +276,7 @@ function CalibrationChart({ d }: { d: PredictionOverviewData }) {
         })}
       />
       <p className="mt-2 text-[12px] text-muted-foreground">
-        <span className="font-medium text-foreground">{verdict}</span> Zöld:
-        legalább annyit talál, amennyit ígér; piros: kevesebbet.
+        <span className="font-medium text-foreground">{verdict}</span>
       </p>
     </ChartFrame>
   );
@@ -312,7 +307,7 @@ function SignalBreakdown({ d }: { d: PredictionOverviewData }) {
   return (
     <ChartFrame
       title="Melyik jelzés mennyire pontos"
-      hint="Ha csak ez a jelzés döntött volna, milyen arányban lett volna igaza."
+      
     >
       <RankBars rows={rows} />
     </ChartFrame>
@@ -324,7 +319,7 @@ function RouteBreakdown({ d }: { d: PredictionOverviewData }) {
   return (
     <ChartFrame
       title="Vonalanként"
-      hint={`A ${top.length} legtöbbet tippelt vonal (összesen ${d.byRoute.length}).`}
+      
     >
       {top.length ? (
         <ol className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
@@ -386,7 +381,7 @@ function VehicleGrid({
   return (
     <ChartFrame
       title="Rendszámok"
-      hint={`${nf.format(carried.length)} busz menetét tippeltük; ${nf.format(perfect)} esetében minden tipp talált. Kattints egyre a menetei listájáért.`}
+      hint={`${nf.format(carried.length)} busz · ${nf.format(perfect)} hibátlan`}
     >
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5">
         {carried.map((v) => {

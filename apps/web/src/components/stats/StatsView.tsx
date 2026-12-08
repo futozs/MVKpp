@@ -1,16 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Activity,
-  Bus,
-  Flame,
-  MapPinned,
-  Sparkles,
-  Route as RouteIcon,
-  Wrench,
-  TrainFront,
-  TrendingUp,
-  type LucideIcon,
-} from "lucide-react";
+import { Activity, Bus, Flame, Sparkles, Route as RouteIcon, TrainFront, type LucideIcon } from "lucide-react";
 import type { Route, Stop } from "@/types";
 import { OverviewPanel } from "./OverviewPanel";
 import { VehiclePanel } from "./VehiclePanel";
@@ -27,16 +16,7 @@ import { serverNow } from "@/lib/realtime";
 import { cn } from "@/lib/utils";
 import { hasRegional, isRegionalId, useEnabledModes } from "@/lib/modes";
 
-type PanelId =
-  | "overview"
-  | "vehicle"
-  | "incident"
-  | "route"
-  | "stop"
-  | "network"
-  | "heat"
-  | "regional"
-  | "advent";
+type PanelId = "overview" | "vehicle" | "route" | "network" | "regional" | "advent";
 
 const OVERVIEW_PANEL: { id: PanelId; label: string; short: string; icon: LucideIcon } = {
   id: "overview",
@@ -51,12 +31,9 @@ const PANELS: {
   short: string;
   icon: LucideIcon;
 }[] = [
-  { id: "vehicle", label: "Járművek", short: "Járművek", icon: Bus },
-  { id: "incident", label: "Üzemzavarok", short: "Zavarok", icon: Wrench },
-  { id: "route", label: "Vonalak", short: "Vonalak", icon: RouteIcon },
-  { id: "stop", label: "Megállók", short: "Megállók", icon: MapPinned },
-  { id: "network", label: "Hálózat", short: "Hálózat", icon: TrendingUp },
-  { id: "heat", label: "Hőtérkép", short: "Hőtérkép", icon: Flame },
+  { id: "vehicle", label: "Járművek és törlések", short: "Járművek", icon: Bus },
+  { id: "route", label: "Vonalak és megállók", short: "Vonalak", icon: RouteIcon },
+  { id: "network", label: "Hálózat és hőtérkép", short: "Hálózat", icon: Flame },
 ];
 
 /** az adventi villamos: az évad alatt elöl, és ez nyílik meg elsőként; utána a sor végén */
@@ -77,11 +54,11 @@ export function StatsView({
   onFocusVehicle?: (vehicleId: string) => void;
   /** a Menetrend „Mai zavarok” ablaka */
   onOpenDisruptions?: () => void;
-  /** van élő zavar (piros jelvény) → az Üzemzavarok nyíljon meg elsőként */
+  /** van élő zavar (piros jelvény) → a Járművek és törlések nyíljon meg elsőként */
   liveIncidents?: number;
 }) {
   const adventNow = useMemo(() => seasonOn(serviceClock(serverNow()).iso) != null, []);
-  const [panel, setPanel] = useState<PanelId>(() => (liveIncidents ? "incident" : adventNow ? "advent" : "vehicle"));
+  const [panel, setPanel] = useState<PanelId>(() => (adventNow && !liveIncidents ? "advent" : "vehicle"));
   const navRef = useRef<HTMLUListElement>(null);
   const modes = useEnabledModes();
   const regional = hasRegional(modes);
@@ -165,13 +142,27 @@ export function StatsView({
             <OverviewPanel onJumpToVehicles={() => setPanel("vehicle")} />
           )}
           {panel === "vehicle" && (
-            <VehiclePanel onFocusVehicle={onFocusVehicle} routes={routes} />
+            <>
+              <VehiclePanel onFocusVehicle={onFocusVehicle} routes={routes} />
+              <IncidentPanel onOpenDisruptions={onOpenDisruptions} />
+            </>
           )}
-          {panel === "incident" && <IncidentPanel onOpenDisruptions={onOpenDisruptions} />}
-          {panel === "route" && <RoutePanel routes={routes} />}
-          {panel === "stop" && <StopPanel stops={stops} />}
-          {panel === "network" && <NetworkPanel />}
-          {panel === "heat" && <HeatPanel routes={mvkRoutes} />}
+          {panel === "route" && (
+            <div className="grid gap-6 2xl:grid-cols-2 2xl:items-start">
+              <section className="min-w-0 space-y-4">
+                <RoutePanel routes={routes} />
+              </section>
+              <section className="min-w-0 space-y-4">
+                <StopPanel stops={stops} />
+              </section>
+            </div>
+          )}
+          {panel === "network" && (
+            <>
+              <NetworkPanel />
+              <HeatPanel routes={mvkRoutes} />
+            </>
+          )}
           {panel === "regional" && regional && <RegionalPanel modes={modes} />}
         </div>
       </div>

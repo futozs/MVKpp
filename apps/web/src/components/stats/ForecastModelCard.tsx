@@ -43,10 +43,6 @@ export function ForecastModelCard() {
         <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight sm:text-xl">
           <BrainCircuit className="h-5 w-5 text-primary" aria-hidden /> Késés-előrejelzés
         </h2>
-        <p className="mt-0.5 max-w-3xl text-[12.5px] text-muted-foreground">
-          Tanított modell (kvantilis gradient boosting): a mostani forgalmat, az előtte járó buszt, a busz késés-trendjét és az időjárást is nézi. Éjszakánként újratanul, és csak ott becsül, ahol a
-          tanításból kihagyott napokon bizonyítottan pontosabb a régi képletnél.
-        </p>
       </header>
       <QueryBoundary query={q}>
         {(d) => {

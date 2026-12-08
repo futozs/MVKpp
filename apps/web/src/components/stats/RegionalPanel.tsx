@@ -81,7 +81,7 @@ export function RegionalPanel({ modes }: { modes: TransitMode[] }) {
               </div>
 
               {d.daily.length > 1 ? (
-                <ChartFrame title="Átlagos késés naponta" hint={`Megállónkénti érkezés a menetrendhez képest, az elmúlt ${d.days} nap. Pontos = 1 perc sietés és 5 perc késés között.`}>
+                <ChartFrame title="Átlagos késés naponta" hint={`${d.days} nap`}>
                   <BarChart
                     unit="p"
                     data={d.daily.map((x) => ({
@@ -95,7 +95,7 @@ export function RegionalPanel({ modes }: { modes: TransitMode[] }) {
               ) : null}
 
               <div className="grid gap-4 lg:grid-cols-2">
-                <ChartFrame title={`Legtöbbet késő ${nouns}`} hint="A végállomáson (vagy a megye határán túli utolsó jelnél) mért átlagos késés; legalább két lefutott menet.">
+                <ChartFrame title={`Legtöbbet késő ${nouns}`} >
                   {worst.length ? (
                     <RankBars
                       rows={worst.map((t) => ({
@@ -110,7 +110,7 @@ export function RegionalPanel({ modes }: { modes: TransitMode[] }) {
                   )}
                 </ChartFrame>
 
-                <ChartFrame title="A késések okai" hint="A MÁV hivatalos megjegyzései a menetekhez: hány menetnél szerepelt az ok.">
+                <ChartFrame title="A késések okai" >
                   {causes.length ? (
                     <RankBars rows={causes.slice(0, 12).map((c) => ({ label: c.text, value: c.n, display: `${c.n} menet` }))} />
                   ) : (
