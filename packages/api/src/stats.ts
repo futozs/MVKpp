@@ -5,7 +5,7 @@
  */
 import { budapestOffsetSec, dayInfo, serviceClock, shiftIso } from "@mvk/core";
 import { sql, sqlOne } from "@mvk/db";
-import { ApiError, body, cached, dispatch, intParam, isoDate, json, route, scopeOf, scopeSql, type Route } from "./http.ts";
+import { ApiError, body, byDay, cached, dispatch, intParam, isoDate, json, route, scopeOf, scopeSql, type Route } from "./http.ts";
 
 const today = () => serviceClock().iso;
 const yesterday = () => shiftIso(today(), -1);
@@ -213,8 +213,8 @@ const routes: Route[] = [
   route("GET", "/stats/route/:short", async (_req, p, url) => {
     const to = isoDate(url.searchParams.get("to")) ?? yesterday();
     const from = isoDate(url.searchParams.get("from")) ?? shiftIso(to, -29);
-    const days = await cached(`route:${p.short}:${from}:${to}`, to >= today() ? 60_000 : 600_000, () =>
-      sql(
+    const days = await byDay(`route-day:${p.short}`, from, to, (from, to) =>
+      sql<{ service_date: string }>(
         `WITH runs AS (
            SELECT service_date, direction, count(*) FILTER (WHERE status <> 'aborted')::int AS runs FROM trip_run
             WHERE route_short = $1 AND service_date BETWEEN $2 AND $3 GROUP BY 1, 2),
@@ -245,8 +245,8 @@ const routes: Route[] = [
     const from = isoDate(url.searchParams.get("from")) ?? shiftIso(to, -6);
     // a regionális állomás (Tiszai pu., Búza téri autóbusz-állomás) a vágányaival / kocsiállásaival együtt
     const stopMatch = p.id.includes(":") ? `(stop_id = $1 OR stop_id IN (SELECT stop_id FROM stop WHERE parent_station = $1))` : `stop_id = $1`;
-    const hours = await cached(`stop:${p.id}:${from}:${to}`, to >= today() ? 60_000 : 600_000, () =>
-      sql(
+    const hours = await byDay(`stop-day:${p.id}`, from, to, (from, to) =>
+      sql<{ service_date: string }>(
         `SELECT service_date::text,
                 floor(extract(epoch FROM bucket - (service_date::timestamp AT TIME ZONE 'Europe/Budapest')) / 3600)::int AS hour,
                 sum(n)::int AS events_n, round(100.0 * sum(n_ontime) / nullif(sum(n), 0))::int AS otp_pct,

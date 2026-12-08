@@ -1,5 +1,5 @@
 /** Web-szabványos (Request → Response) segédek; Next.js route handlerből és tesztből is hívható. */
-import { cached as sharedCached } from "@mvk/cache";
+import { cached as sharedCached, cachedDays } from "@mvk/cache";
 import { isPlausibleIso, parseModes, serviceClock } from "@mvk/core";
 import { RouteMetrics } from "@mvk/core/ops/metrics";
 
@@ -78,6 +78,30 @@ export async function body<T>(req: Request): Promise<T | null> {
  */
 export function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
   return sharedCached(`api:${key}`, ttlMs / 1000, fn);
+}
+
+/**
+ * Naponkénti sorok egy időszakra, napra bontott gyorsítótárral: a lezárt nap
+ * egyszer számolódik (30 napig él), a mai percenként. Csak a hiányzó napokat
+ * kérdezi le, egyetlen lekérdezéssel (`query(első, utolsó hiányzó nap)`).
+ */
+export async function byDay<R extends { service_date: string }>(key: string, from: string, to: string, query: (from: string, to: string) => Promise<R[]>): Promise<R[]> {
+  const today = serviceClock().iso;
+  const days: string[] = [];
+  for (let d = from; d <= to && days.length < 800; d = shiftIsoDay(d, 1)) days.push(d);
+  const got = await cachedDays<R>(`api:${key}`, days, (d) => (d >= today ? 60 : 30 * 86_400), async (missing) => {
+    const rows = await query(missing[0], missing[missing.length - 1]);
+    const out = new Map<string, R[]>();
+    for (const r of rows) out.set(r.service_date, [...(out.get(r.service_date) ?? []), r]);
+    return out;
+  });
+  return days.flatMap((d) => got.get(d) ?? []);
+}
+
+function shiftIsoDay(iso: string, n: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
 
 /** Valódi, a mai naptól ±400 napon belüli dátum  különben null (a hívó az alapértéket használja). */

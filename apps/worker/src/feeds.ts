@@ -42,6 +42,7 @@ export class FeedManager {
   private loaded = new Map<number, Feed>();
   private meta: FeedRow[] = [];
   private dayCache = new Map<string, ServiceDay | null>();
+  private mvkDayCache = new Map<string, ServiceDay | null>();
   /** új feed betöltése közben a korábbi napok (hogy addig se maradjon üresen az élő motor) */
   private warming: Map<string, ServiceDay | null> | null = null;
   private recorded = new Set<string>();
@@ -135,6 +136,7 @@ export class FeedManager {
           // Csere, nem ürítés: a betöltés alatt az illesztő és a megállófigyelő a régi napokkal dolgozik tovább.
           const prev = this.dayCache;
           this.dayCache = new Map();
+          this.mvkDayCache = new Map();
           this.recorded.clear();
           this.warming = prev;
           try {
@@ -188,6 +190,39 @@ export class FeedManager {
   async serviceDay(iso: string): Promise<ServiceDay | null> {
     if (this.dayCache.has(iso)) return this.dayCache.get(iso)!;
     const today = serviceClock().iso;
+    const { day: mvk, regionalId } = await this.resolveMvk(iso);
+    const day = await this.withRegional(mvk, iso, regionalId);
+    this.dayCache.set(iso, day);
+    // A tegnap/ma/holnap sosem eshet ki: a menetrend-lekérdezések (?date=) nem szoríthatják ki az élő motor napjait.
+    if (this.dayCache.size > 40) {
+      const pinned = new Set([shiftIso(today, -1), today, shiftIso(today, 1)]);
+      const victim = [...this.dayCache.keys()].find((k) => !pinned.has(k));
+      if (victim) this.dayCache.delete(victim);
+    }
+    // Csak a mai és a holnapi döntést rögzítjük (egy távoli jövőbeli kérés ne írjon a service_day-be).
+    if (day && (iso === today || iso === shiftIso(today, 1)) && !this.recorded.has(iso)) await this.record(day);
+    return day;
+  }
+
+  /**
+   * Csak az MVK menetrendje (a regionális feed betöltése és összefésülése
+   * nélkül, ami egy régi napnál másodpercekig tart): a flotta és a
+   * visszajátszás ennyiből dolgozik. A mai nap az egyesített nap MVK-része.
+   */
+  async mvkServiceDay(iso: string): Promise<ServiceDay | null> {
+    const full = this.dayCache.get(iso);
+    if (full !== undefined && !this.regional) return full;
+    const hit = this.mvkDayCache.get(iso);
+    if (hit !== undefined) return hit;
+    const { day } = await this.resolveMvk(iso);
+    this.mvkDayCache.set(iso, day);
+    while (this.mvkDayCache.size > 60) this.mvkDayCache.delete(this.mvkDayCache.keys().next().value as string);
+    return day;
+  }
+
+  /** A nap MVK-menetrendje: múltbeli napra a service_day-ben rögzített feed, különben a betöltöttekből. */
+  private async resolveMvk(iso: string): Promise<{ day: ServiceDay | null; regionalId: number | null }> {
+    const today = serviceClock().iso;
     let day: ServiceDay | null = null;
     let regionalId: number | null = null;
     if (iso < today) {
@@ -209,17 +244,7 @@ export class FeedManager {
       }
       day = resolveServiceDay(feeds, iso);
     }
-    day = await this.withRegional(day, iso, regionalId);
-    this.dayCache.set(iso, day);
-    // A tegnap/ma/holnap sosem eshet ki: a menetrend-lekérdezések (?date=) nem szoríthatják ki az élő motor napjait.
-    if (this.dayCache.size > 40) {
-      const pinned = new Set([shiftIso(today, -1), today, shiftIso(today, 1)]);
-      const victim = [...this.dayCache.keys()].find((k) => !pinned.has(k));
-      if (victim) this.dayCache.delete(victim);
-    }
-    // Csak a mai és a holnapi döntést rögzítjük (egy távoli jövőbeli kérés ne írjon a service_day-be).
-    if (day && (iso === today || iso === shiftIso(today, 1)) && !this.recorded.has(iso)) await this.record(day);
-    return day;
+    return { day, regionalId };
   }
 
   /**

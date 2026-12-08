@@ -68,7 +68,7 @@ export async function boardAt(deps: Deps, rawT: number): Promise<BoardSnapshot> 
 
 async function buildBoardAt({ feeds, forecaster }: Deps, t: number): Promise<BoardSnapshot> {
   const iso = serviceClock(t).iso;
-  const day = await feeds.serviceDay(iso);
+  const day = await feeds.mvkServiceDay(iso);
   // egy menet legfeljebb ~2 óra: 4 órával korábbról minden futó menet eleje megvan, 1 órával későbbről a következő megállója
   const rows = await sql<EventRow>(
     `SELECT run_key, stop_idx AS idx, stop_id, extract(epoch FROM ts)::int AS ts, extract(epoch FROM dep_ts)::int AS dep, delay_s, is_last
@@ -174,7 +174,7 @@ export function fleetDay(deps: Deps, iso: string): Promise<FleetDay> {
 async function buildFleetDay({ feeds }: Deps, iso: string): Promise<FleetDay> {
   const from = localMidnightUnix(iso) + 3 * 3600;
   const to = Math.min(from + DAY_S, nowUnix());
-  const day = await feeds.serviceDay(iso);
+  const day = await feeds.mvkServiceDay(iso);
   const rows = await sql<EventRow & { route_id: string | null; route_short: string }>(
     `SELECT e.run_key, e.stop_idx AS idx, '' AS stop_id, extract(epoch FROM e.ts)::int AS ts, extract(epoch FROM e.dep_ts)::int AS dep,
             e.delay_s, e.is_last, e.route_short, r.route_id

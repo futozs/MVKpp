@@ -57,7 +57,7 @@ const routes: Route[] = [
     const fromHour = intParam(url.searchParams.get("fromHour"), 7, 0, 26);
     const toHour = Math.max(fromHour + 1, intParam(url.searchParams.get("toHour"), 9, 1, 27));
     const scope = scopeOf(url);
-    const data = await cached(`net:${daytype}:${days}:${fromHour}:${toHour}:${scope.key}`, 10 * 60_000, async () => {
+    const data = await cached(`net:${daytype}:${days}:${fromHour}:${toHour}:${scope.key}`, 3 * 3600_000, async () => {
       const hourly = await sql(
         `SELECT floor(extract(epoch FROM h.bucket - (h.service_date::timestamp AT TIME ZONE 'Europe/Budapest')) / 3600)::int AS hour,
                 count(DISTINCT h.service_date)::int AS days, sum(h.n)::int AS n,

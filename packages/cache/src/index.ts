@@ -103,6 +103,47 @@ export class TieredCache {
     return value;
   }
 
+  /**
+   * Napokra bontott gyorsítótár: minden nap külön kulcs (`prefix:nap`), a
+   * hiányzó napok egyetlen `fetch` hívással jönnek, és napra bontva mentődnek.
+   * Így egy hosszabb időszak lekérése a már ismert napokat nem számolja újra.
+   */
+  async cachedDays<R>(prefix: string, days: readonly string[], ttlS: (day: string) => number, fetch: (missing: string[]) => Promise<Map<string, R[]>>): Promise<Map<string, R[]>> {
+    const out = new Map<string, R[]>();
+    const missing: string[] = [];
+    const now = Date.now();
+    await Promise.all(
+      days.map(async (d) => {
+        const key = `${prefix}:${d}`;
+        const hit = this.l1.get(key);
+        if (hit && hit.exp > now) {
+          this.stats.hits++;
+          out.set(d, (await hit.value) as R[]);
+          return;
+        }
+        const v = await this.get(key);
+        if (v !== undefined) {
+          this.stats.redisHits++;
+          out.set(d, v as R[]);
+          this.l1.set(key, { exp: now + Math.min(ttlS(d), L1_MAX_TTL_S) * 1000, value: Promise.resolve(v) });
+        } else missing.push(d);
+      }),
+    );
+    if (missing.length) {
+      this.stats.misses += missing.length;
+      const got = await fetch(missing.sort());
+      for (const d of missing) {
+        const rows = got.get(d) ?? [];
+        out.set(d, rows);
+        const key = `${prefix}:${d}`;
+        this.l1.set(key, { exp: now + Math.min(ttlS(d), this.redis ? L1_MAX_TTL_S : ttlS(d)) * 1000, value: Promise.resolve(rows) });
+        void this.set(key, rows, ttlS(d));
+      }
+      if (this.l1.size > L1_MAX_ENTRIES) this.prune(now);
+    }
+    return out;
+  }
+
   private async load<T>(key: string, ttlS: number, fn: () => Promise<T>): Promise<T> {
     const fromRedis = await this.get(key);
     if (fromRedis !== undefined) {
@@ -174,5 +215,7 @@ export function sharedCache(): TieredCache {
 }
 
 export const cached = <T>(key: string, ttlS: number, fn: () => Promise<T>): Promise<T> => sharedCache().cached(key, ttlS, fn);
+export const cachedDays = <R>(prefix: string, days: readonly string[], ttlS: (day: string) => number, fetch: (missing: string[]) => Promise<Map<string, R[]>>) =>
+  sharedCache().cachedDays(prefix, days, ttlS, fetch);
 export const cacheStatus = (): CacheStatus => sharedCache().status();
 export const closeCache = (): Promise<void> => holder.__mvkCache?.close() ?? Promise.resolve();

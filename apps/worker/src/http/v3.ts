@@ -513,7 +513,7 @@ async function historyFrames(feeds: Ctx["feeds"], from: number, to: number, rout
   // belül a busz vonalat válthat, és az ikonnak mindig az aktuálisat kell mutatnia.
   // A vonal nélküli pingek (a menet a ping idején nem volt feloldható) a nap, ennek híján a mai menetrendből.
   if (!route && rows.some((x) => !x.route_short && (x.rt || x.trip_id))) {
-    const days = [await feeds.serviceDay(serviceClock(from).iso), await feeds.serviceDay(serviceClock().iso)].filter((d) => d != null);
+    const days = [await feeds.mvkServiceDay(serviceClock(from).iso), await feeds.mvkServiceDay(serviceClock().iso)].filter((d) => d != null);
     const memo = new Map<string, string | null>();
     for (const x of rows) {
       const id = x.route_short ? null : (x.trip_id ?? x.rt);
