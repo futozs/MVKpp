@@ -125,6 +125,7 @@ export function TransitMap({
 
   // Idővonal: amíg él, az élő járművek helyett a visszajátszás látszik.
   const [historyOn, setHistoryOn] = useState(false);
+  const [historyFocus, setHistoryFocus] = useState<FocusSpec | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [timelineInset, setTimelineInset] = useState(0);
 
@@ -437,7 +438,7 @@ export function TransitMap({
               vq={filters.vq}
               labels={filters.labels}
               dim={Boolean(focusTripId)}
-              focus={focusSpec}
+              focus={historyOn ? historyFocus : focusSpec}
               stops={mapStops}
               watchedStopIds={monitoredStopIds}
               selectedStopId={selectedStopId}
@@ -577,7 +578,7 @@ export function TransitMap({
           ))}
         </p>
 
-        {historyOn && mapReady ? <MapTimeline liveRef={liveRef} routes={routes} filters={filters} onExit={() => setHistoryOn(false)} onInsetChange={setTimelineInset} /> : null}
+        {historyOn && mapReady ? <MapTimeline liveRef={liveRef} routes={routes} filters={filters} onExit={() => setHistoryOn(false)} onInsetChange={setTimelineInset} onFocus={setHistoryFocus} /> : null}
       </div>
     </div>
   );

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type MutableRefObject, type RefObject } from "react";
 import type { Popup } from "maplibre-gl";
 import type { Route } from "@/types";
-import { routeAtPoint, WINDOW_SEC, windowStartOf, type HistoryWindow } from "./historyData";
-import { compassLabel, motionOf, sampleTrack, type Sample } from "./historySampler";
-import { formatClock } from "./historyTime";
+import { delayAt, routeAtPoint, WINDOW_SEC, windowStartOf, type HistoryWindow, type VehicleTrack } from "./historyData";
+import { motionOf, sampleTrack, type Sample } from "./historySampler";
+import { delayLabel, delayTone } from "@/components/transit/DelayBar";
+import type { FocusPose } from "./gl/follow";
 import { safeHex } from "./vehicleIcon";
 import { displayVehicleId, vehicleModeOf } from "@/lib/modes";
 import type { AtlasEntry, BadgeSpec } from "./gl/badges";
@@ -22,6 +23,11 @@ export interface HistoryMarkerOptions {
   isVisible: (vehicleId: string, routeShort: string | null) => boolean;
   isTracked: (vehicleId: string) => boolean;
   showIds: boolean;
+  /** a kamera ezt a járművet követi (a követő rajzolja, itt kimarad) */
+  followId: string | null;
+  onFollow: (vehicleId: string | null, routeShort: string | null, at: FocusPose | null) => void;
+  /** a követett jármű helye képkockánként */
+  poseRef: MutableRefObject<FocusPose | null>;
 }
 
 export interface RenderResult {
@@ -31,9 +37,7 @@ export interface RenderResult {
 }
 
 interface PopupRefs {
-  time: HTMLElement;
-  fix: HTMLElement;
-  heading: HTMLElement;
+  delay: HTMLElement;
   speed: HTMLElement;
 }
 
@@ -49,6 +53,7 @@ interface VehicleState {
   windowStart: number;
   route: string | null;
   sample: Sample;
+  track: VehicleTrack;
 }
 
 function el(tag: string, css: string, text?: string): HTMLElement {
@@ -64,7 +69,7 @@ function row(label: string, value: HTMLElement): HTMLElement {
   return line;
 }
 
-function buildPopup(vehicleId: string, route: Route | undefined, routeShort: string | null): { root: HTMLElement; refs: PopupRefs } {
+function buildPopup(vehicleId: string, route: Route | undefined, routeShort: string | null, following: boolean, onFollow: () => void): { root: HTMLElement; refs: PopupRefs } {
   const root = el("div", "min-width:200px");
 
   const head = el("div", "display:flex;align-items:center;gap:9px;margin-bottom:10px");
@@ -74,35 +79,34 @@ function buildPopup(vehicleId: string, route: Route | undefined, routeShort: str
       `display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:26px;padding:0 8px;border-radius:8px;font-weight:800;font-size:14px;background:#${safeHex(route?.color, "1FB574")};color:#${safeHex(route?.text, "FFFFFF")}`,
       routeShort ?? "?",
     ),
-    el("span", "font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:hsl(var(--muted-foreground))", "Visszajátszás"),
+    el("span", "font-family:var(--font-mono);font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;color:hsl(var(--foreground))", displayVehicleId(vehicleId)),
   );
 
-  const idBox = el("div", "border-radius:10px;background:hsl(var(--primary)/0.09);border:1px solid hsl(var(--primary)/0.25);padding:9px 11px;margin-bottom:8px");
-  idBox.append(
-    el("div", "font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:hsl(var(--muted-foreground))", "Rendszám"),
-    el("div", "font-family:var(--font-mono);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:hsl(var(--foreground))", vehicleId),
-  );
-
-  const strong = "color:hsl(var(--foreground));font-weight:700";
   const refs: PopupRefs = {
-    time: el("strong", strong),
-    fix: el("span", "color:hsl(var(--foreground))"),
-    heading: el("span", "color:hsl(var(--foreground))"),
+    delay: el("strong", "font-weight:700"),
     speed: el("span", "color:hsl(var(--foreground))"),
   };
   const grid = el("div", "font-family:var(--font-mono);font-size:12px;font-variant-numeric:tabular-nums;color:hsl(var(--muted-foreground));display:grid;gap:3px");
-  grid.append(row("Időpont", refs.time), row("Utolsó jel", refs.fix), row("Irány", refs.heading), row("Sebesség", refs.speed));
+  grid.append(row("Késés", refs.delay), row("Sebesség", refs.speed));
 
-  root.append(head, idBox, grid);
+  const btn = el(
+    "button",
+    "margin-top:10px;width:100%;height:32px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid hsl(var(--primary)/0.35);background:hsl(var(--primary)/0.12);color:hsl(var(--primary))",
+    following ? "Követés vége" : "Követés",
+  );
+  btn.setAttribute("type", "button");
+  btn.addEventListener("click", onFollow);
+
+  root.append(head, grid, btn);
   return { root, refs };
 }
 
-function fillPopup(refs: PopupRefs, t: number, sample: Sample | null): void {
-  refs.time.textContent = formatClock(t);
+function fillPopup(refs: PopupRefs, t: number, sample: Sample | null, track: VehicleTrack | null): void {
+  const delay = track ? delayAt(track, t) : null;
+  refs.delay.textContent = delay == null ? "nincs adat" : delayLabel(delay);
+  refs.delay.className = delayTone(delay);
   if (!sample) return;
-  refs.fix.textContent = formatClock(sample.fixTs);
-  const { bearing, speedKmh } = motionOf(sample);
-  refs.heading.textContent = bearing == null ? "" : `${compassLabel(bearing)} · ${Math.round(bearing)}°`;
+  const { speedKmh } = motionOf(sample);
   refs.speed.textContent = speedKmh == null ? "" : `~${Math.round(speedKmh)} km/h`;
 }
 
@@ -141,8 +145,13 @@ export function useHistoryMarkers(liveRef: RefObject<LiveMapHandle | null>, getW
         if (!s.badge || !hits(s.badge, project(s), x, y, HIT_SLOP)) continue;
         openRef.current?.popup.remove();
         const route = s.route ? optionsRef.current.routeByShort.get(s.route) : undefined;
-        const { root, refs } = buildPopup(s.id, route, s.route);
-        fillPopup(refs, lastT.current, s.sample);
+        const { onFollow, followId } = optionsRef.current;
+        const following = followId === s.id;
+        const { root, refs } = buildPopup(s.id, route, s.route, following, () => {
+          onFollow(following ? null : s.id, s.route, { lat: s.sample.lat, lon: s.sample.lon, heading: motionOf(s.sample).bearing });
+          popup.remove();
+        });
+        fillPopup(refs, lastT.current, s.sample, s.track);
         const popup = live.popup().setLngLat([s.sample.lon, s.sample.lat]).setDOMContent(root).addTo(map);
         const entry = { id: s.id, refs, popup, at: performance.now() };
         openRef.current = entry;
@@ -200,7 +209,8 @@ export function useHistoryMarkers(liveRef: RefObject<LiveMapHandle | null>, getW
 
       const prev = getWindowRef.current(start - WINDOW_SEC);
       const next = getWindowRef.current(start + WINDOW_SEC);
-      const { routeByShort, isVisible, isTracked, showIds } = optionsRef.current;
+      const { routeByShort, isVisible, isTracked, showIds, followId, poseRef } = optionsRef.current;
+      let pose: FocusPose | null = null;
       const states = statesRef.current;
       const draw: VehicleState[] = [];
       const tracked: VehicleState[] = [];
@@ -233,15 +243,22 @@ export function useHistoryMarkers(liveRef: RefObject<LiveMapHandle | null>, getW
             windowStart: start,
             route: routeShort,
             sample,
+            track,
           };
           states.set(id, state);
         }
+        state.track = track;
         state.hint = sample.index;
         state.windowStart = start;
         state.route = routeShort;
         state.sample = sample;
+        if (id === followId) {
+          pose = { lat: sample.lat, lon: sample.lon, heading: motionOf(sample).bearing };
+          continue;
+        }
         (isTr ? tracked : draw).push(state);
       }
+      poseRef.current = pose;
       drawRef.current = [...draw, ...tracked];
       map.triggerRepaint();
 
@@ -251,7 +268,7 @@ export function useHistoryMarkers(liveRef: RefObject<LiveMapHandle | null>, getW
         if (s && drawRef.current.includes(s)) open.popup.setLngLat([s.sample.lon, s.sample.lat]);
         if (performance.now() - open.at >= POPUP_REFRESH_MS) {
           open.at = performance.now();
-          fillPopup(open.refs, t, s?.sample ?? null);
+          fillPopup(open.refs, t, s?.sample ?? null, s?.track ?? null);
         }
       }
 

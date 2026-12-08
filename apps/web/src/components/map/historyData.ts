@@ -29,6 +29,9 @@ export interface VehicleTrack {
   /** Pontonként: index a `routes` listába (−1: a jármű épp nem visz menetet). */
   routeIdx: Int16Array;
   routes: string[];
+  /** megállónkénti késés: időpontok és késések (mp), időrendben */
+  delayTs: Float64Array;
+  delayS: Int32Array;
 }
 
 export interface HistoryWindow {
@@ -101,6 +104,17 @@ function parseTrack(id: string, raw: unknown): VehicleTrack | null {
   }
   if (n === 0) return null;
 
+  const dRaw = Array.isArray(raw.d) ? (raw.d as unknown[]) : [];
+  const delayTs = new Float64Array(dRaw.length);
+  const delayS = new Int32Array(dRaw.length);
+  let dn = 0;
+  for (const d of dRaw) {
+    if (!Array.isArray(d) || typeof d[0] !== "number" || typeof d[1] !== "number") continue;
+    delayTs[dn] = d[0];
+    delayS[dn] = d[1];
+    dn++;
+  }
+
   const track: VehicleTrack = {
     id,
     route: asText(raw.route),
@@ -111,6 +125,8 @@ function parseTrack(id: string, raw: unknown): VehicleTrack | null {
     brg: brg.subarray(0, n),
     routeIdx: routeIdx.subarray(0, n),
     routes,
+    delayTs: delayTs.subarray(0, dn),
+    delayS: delayS.subarray(0, dn),
   };
   return sorted ? track : sortTrack(track);
 }
@@ -161,3 +177,21 @@ export async function fetchHistoryWindow(
 
 export const windowStartOf = (t: number): number =>
   Math.floor(t / WINDOW_SEC) * WINDOW_SEC;
+
+/** a késés legfeljebb ennyi ideig érvényes az utolsó megálló után (mp) */
+const DELAY_FRESH_S = 20 * 60;
+
+/** A jármű késése `t`-kor: az addigi utolsó megállóé, ha még friss. */
+export function delayAt(track: VehicleTrack, t: number): number | null {
+  let lo = 0;
+  let hi = track.delayTs.length - 1;
+  let at = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (track.delayTs[mid] <= t) {
+      at = mid;
+      lo = mid + 1;
+    } else hi = mid - 1;
+  }
+  return at >= 0 && t - track.delayTs[at] <= DELAY_FRESH_S ? track.delayS[at] : null;
+}

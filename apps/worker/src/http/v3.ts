@@ -1,5 +1,5 @@
 /** v3 motor-végpontok: menet-részletek, idővonal (múltbeli helyzetek), élő zavarok. */
-import { endsAtLoop, isMvkId, isPlausibleIso, localMidnightUnix, nowUnix, parseModes, secToHm, terminusKind, tripStopRows } from "@mvk/core";
+import { endsAtLoop, isMvkId, isPlausibleIso, localMidnightUnix, nowUnix, parseModes, parseMvkTripId, secToHm, serviceClock, terminusKind, tripStopRows, type Feed } from "@mvk/core";
 import { cached } from "@mvk/cache";
 import { sql } from "@mvk/db";
 import { HttpError, sendJson, type Router } from "./router.ts";
@@ -123,8 +123,8 @@ export function registerV3(r: Router, ctx: Ctx) {
     const route = req.query.get("route");
     const prefixes = historyPrefixes(req.query.get("modes"));
     const settled = to < nowUnix() - SETTLED_S;
-    const build = () => historyFrames(from, to, route, prefixes);
-    const vehicles = settled ? await cached(`frames:${from}:${to}:${route ?? ""}:${prefixes.key}`, 7 * DAY_S, build) : await build();
+    const build = () => historyFrames(feeds, from, to, route, prefixes);
+    const vehicles = settled ? await cached(`frames:v3:${from}:${to}:${route ?? ""}:${prefixes.key}`, 7 * DAY_S, build) : await build();
     sendJson(req, res, 200, { from, to, vehicles }, { "cache-control": settled ? "public, max-age=86400" : "no-store" });
   });
 
@@ -475,10 +475,34 @@ export function historyPrefixes(raw: string | null): { mvk: boolean; feeds: stri
   return { mvk, feeds, key: `${mvk ? "m" : ""}${feeds.join("+")}` };
 }
 
-async function historyFrames(from: number, to: number, route: string | null, prefixes = historyPrefixes(null)) {
-  const rows = await sql<{ id: string; ts: number; lat: number; lon: number; bearing: number | null; route_short: string | null; trip_id: string | null }>(
+/** alakzat → vonal feedenként (a régi pingek vonalának visszakereséséhez) */
+const shapeRoutes = new WeakMap<Feed, Map<string, string>>();
+
+/**
+ * Egy menetazonosító vonala a feedben. Ha a menet nincs benne (a ping idején
+ * lejárt vagy hiányzott a menetrend), az MVK-azonosítóban lévő alakzatból.
+ */
+function routeOfTrip(feed: Feed, id: string): string | null {
+  const t = feed.trips.get(id);
+  if (t) return feed.routes.get(t.routeId)?.short ?? null;
+  const parsed = parseMvkTripId(id);
+  if (!parsed) return null;
+  let byShape = shapeRoutes.get(feed);
+  if (!byShape) {
+    byShape = new Map();
+    for (const x of feed.trips.values()) {
+      const r = feed.routes.get(x.routeId)?.short;
+      if (r && !byShape.has(x.shapeId)) byShape.set(x.shapeId, r);
+    }
+    shapeRoutes.set(feed, byShape);
+  }
+  return byShape.get(parsed.shapeId) ?? null;
+}
+
+async function historyFrames(feeds: Ctx["feeds"], from: number, to: number, route: string | null, prefixes = historyPrefixes(null)) {
+  const rows = await sql<{ id: string; ts: number; lat: number; lon: number; bearing: number | null; route_short: string | null; trip_id: string | null; rt: string | null }>(
     `SELECT vehicle_id AS id, extract(epoch FROM ts)::int AS ts, round(lat::numeric, 6)::float8 AS lat, round(lon::numeric, 6)::float8 AS lon,
-            bearing, route_short, trip_id
+            bearing, route_short, trip_id, rt_trip_id AS rt
        FROM veh_ping WHERE ts BETWEEN to_timestamp($1) AND to_timestamp($2)
         AND (($3::bool AND vehicle_id NOT LIKE '%:%') OR split_part(vehicle_id, ':', 1) = ANY($4::text[]))
         ${route ? "AND route_short = $5" : ""}
@@ -487,7 +511,18 @@ async function historyFrames(from: number, to: number, route: string | null, pre
   );
   // Pontonként a vonal is (indexelve a jármű `routes` listájába): egy ablakon
   // belül a busz vonalat válthat, és az ikonnak mindig az aktuálisat kell mutatnia.
-  const byVehicle: Record<string, { route: string | null; trip: string | null; routes: string[]; p: [number, number, number, number | null, number][] }> = {};
+  // A vonal nélküli pingek (a menet a ping idején nem volt feloldható) a nap, ennek híján a mai menetrendből.
+  if (!route && rows.some((x) => !x.route_short && (x.rt || x.trip_id))) {
+    const days = [await feeds.serviceDay(serviceClock(from).iso), await feeds.serviceDay(serviceClock().iso)].filter((d) => d != null);
+    const memo = new Map<string, string | null>();
+    for (const x of rows) {
+      const id = x.route_short ? null : (x.trip_id ?? x.rt);
+      if (!id) continue;
+      if (!memo.has(id)) memo.set(id, days.map((d) => routeOfTrip(d.feed, id)).find((r) => r != null) ?? null);
+      x.route_short = memo.get(id) ?? null;
+    }
+  }
+  const byVehicle: Record<string, { route: string | null; trip: string | null; routes: string[]; p: [number, number, number, number | null, number][]; d?: [number, number][] }> = {};
   for (const x of rows) {
     const v = (byVehicle[x.id] ??= { route: x.route_short, trip: x.trip_id, routes: [], p: [] });
     let ri = -1;
@@ -499,5 +534,13 @@ async function historyFrames(from: number, to: number, route: string | null, pre
     if (x.trip_id) v.trip = x.trip_id;
     v.p.push([x.ts, x.lat, x.lon, x.bearing, ri]);
   }
+  // A késés megállónként (a visszajátszás buborékához): az ablak előtti fél óra is, hogy az elején is legyen érték.
+  const delays = await sql<{ id: string; ts: number; d: number }>(
+    `SELECT vehicle_id AS id, extract(epoch FROM ts)::int AS ts, delay_s AS d FROM stop_event
+      WHERE ts BETWEEN to_timestamp($1) - interval '30 minutes' AND to_timestamp($2) AND vehicle_id = ANY($3::text[])
+      ORDER BY vehicle_id, ts`,
+    [from, to, Object.keys(byVehicle)],
+  );
+  for (const x of delays) (byVehicle[x.id].d ??= []).push([x.ts, x.d]);
   return byVehicle;
 }

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { LiveMapHandle } from "./gl/LiveMap";
+import type { FocusSpec, LiveMapHandle } from "./gl/LiveMap";
+import type { FocusPose } from "./gl/follow";
+import { safeHex } from "./vehicleIcon";
+import { displayVehicleId } from "@/lib/modes";
 import { Pause, Play, Radio } from "lucide-react";
 import type { FilterState, Route } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -54,13 +57,15 @@ interface MapTimelineProps {
   onExit: () => void;
   /** A sáv által eltakart magasság (px), hogy a többi vezérlő fölé kerülhessen. */
   onInsetChange: (px: number) => void;
+  /** a visszajátszásban követett jármű a kamerának (null: nincs követés) */
+  onFocus: (focus: FocusSpec | null) => void;
 }
 
 /**
  * Az idővonal: a térkép alján egy sáv, amellyel egy korábbi nap bármely
  * pillanata visszanézhető, vagy lejátszható gyorsítva.
  */
-export function MapTimeline({ liveRef, routes, filters, onExit, onInsetChange }: MapTimelineProps) {
+export function MapTimeline({ liveRef, routes, filters, onExit, onInsetChange, onFocus }: MapTimelineProps) {
   const { days, error, reload } = useHistoryDays();
   const barRef = useRef<HTMLElement>(null);
   const insetCbRef = useRef(onInsetChange);
@@ -113,6 +118,7 @@ export function MapTimeline({ liveRef, routes, filters, onExit, onInsetChange }:
         routes={routes}
         filters={filters}
         onExit={onExit}
+        onFocus={onFocus}
       />
     );
   }
@@ -168,9 +174,10 @@ interface TimelinePlayerProps {
   routes: Record<string, Route>;
   filters: FilterState;
   onExit: () => void;
+  onFocus: (focus: FocusSpec | null) => void;
 }
 
-function TimelinePlayer({ days, wide, liveRef, routes, filters, onExit }: TimelinePlayerProps) {
+function TimelinePlayer({ days, wide, liveRef, routes, filters, onExit, onFocus }: TimelinePlayerProps) {
   const compact = !wide;
   const rootRef = useRef<HTMLDivElement>(null);
   const frames = useHistoryFrames();
@@ -221,7 +228,34 @@ function TimelinePlayer({ days, wide, liveRef, routes, filters, onExit }: Timeli
     };
   }, [filters.watch, filters.vq]);
 
-  const render = useHistoryMarkers(liveRef, frames.get, { routeByShort, isVisible, isTracked, showIds: filters.labels });
+  // Követés a visszajátszásban: a kamera a kiválasztott jármű visszajátszott helyén marad.
+  const [follow, setFollow] = useState<{ id: string; route: string | null } | null>(null);
+  const poseRef = useRef<FocusPose | null>(null);
+  const onFollow = useCallback((id: string | null, route: string | null, at: FocusPose | null) => {
+    poseRef.current = at;
+    setFollow(id ? { id, route } : null);
+  }, []);
+  useEffect(() => {
+    if (!follow) {
+      onFocus(null);
+      return;
+    }
+    const r = follow.route ? routeByShort.get(follow.route) : undefined;
+    const color = safeHex(r?.color, "1FB574");
+    const p = poseRef.current;
+    onFocus({
+      key: `history|${follow.id}`,
+      shape: null,
+      color,
+      badge: { text: r?.short ?? follow.route ?? "?", bg: color, fg: safeHex(r?.text, "FFFFFF"), mode: vehicleModeOf({ id: follow.id }, r?.type), tracked: true, estimated: false },
+      label: displayVehicleId(follow.id),
+      vehicle: p ? { id: follow.id, lat: p.lat, lon: p.lon, motion: null } : null,
+      pose: () => poseRef.current,
+    });
+  }, [follow, routeByShort, onFocus]);
+  useEffect(() => () => onFocus(null), [onFocus]);
+
+  const render = useHistoryMarkers(liveRef, frames.get, { routeByShort, isVisible, isTracked, showIds: filters.labels, followId: follow?.id ?? null, onFollow, poseRef });
   const getFrame = frames.get;
   const hasFrame = useCallback((start: number) => getFrame(start) !== undefined, [getFrame]);
   const playback = useTimelinePlayback(initialCursor, bounds, hasFrame, render);
@@ -230,7 +264,7 @@ function TimelinePlayer({ days, wide, liveRef, routes, filters, onExit }: Timeli
 
   useEffect(() => {
     invalidate();
-  }, [frames.version, isVisible, isTracked, routeByShort, filters.labels, invalidate]);
+  }, [frames.version, isVisible, isTracked, routeByShort, filters.labels, follow, invalidate]);
 
   // A kurzor körüli ablakok: az aktuális, lejátszáskor vagy a vége felé a
   // következő, az elején az előző (hogy az ablakhatáron is legyen mihez
