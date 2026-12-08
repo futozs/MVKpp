@@ -6,6 +6,7 @@ import { distanceKm, nearest } from "@/lib/geo";
 import { initialMapView, saveMapView } from "@/lib/viewState";
 import { cn, normalizeSearchText } from "@/lib/utils";
 import { MapTimeline } from "./MapTimeline";
+import { CameraControl } from "./controls/CameraControl";
 import { safeHex, vehicleIdText } from "./vehicleIcon";
 import { useLiveTraffic } from "./liveTraffic";
 import { useRouteShapes } from "./useRouteShapes";
@@ -521,6 +522,7 @@ export function TransitMap({
             title={is3d ? "Vissza a felülnézetre" : "3D város: épületek, domborzat, követés a busz mögül"}
             onClick={() => setIs3d(!is3d)}
           />
+          {is3d && mapReady ? <CameraControl liveRef={liveRef} /> : null}
           <NewsButton onShowRoute={(id) => setFilters((prev) => ({ ...prev, routes: [id] }))} />
         </MapCorner>
 

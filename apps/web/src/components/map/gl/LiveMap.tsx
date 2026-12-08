@@ -64,6 +64,8 @@ export interface LiveMapHandle {
   resumeFollow(): void;
   /** a követés megáll (mint elhúzáskor): a kamera szabad, a jármű tovább látszik */
   pauseFollow(): void;
+  /** kézi forgatás a térkép saját vezérlőjével: követés közben a kamera addig nem fordul a busz mögé */
+  userRotate(phase: "start" | "end"): void;
   map(): MLMap | null;
   atlas(): BadgeAtlas | null;
   /**
@@ -219,6 +221,9 @@ export const LiveMap = forwardRef<LiveMapHandle, LiveMapProps>(function LiveMap(
     },
     pauseFollow() {
       engineRef.current?.follower.pauseByUser();
+    },
+    userRotate(phase) {
+      engineRef.current?.follower.userRotate(phase, performance.now());
     },
     map: () => engineRef.current?.map ?? null,
     atlas: () => engineRef.current?.atlas ?? null,
