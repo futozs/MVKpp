@@ -45,3 +45,4 @@ export * from "./tramLine.ts";
 export * from "./fleetHistory.ts";
 export * from "./popularStops.ts";
 export * from "./stalls.ts";
+export * from "./silent.ts";

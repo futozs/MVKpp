@@ -3,6 +3,15 @@ import { boardVehicle } from "@/components/ride/RideLayer";
 import { displayVehicleId } from "@/lib/modes";
 import { vehicleDelay } from "./filter/filterState";
 import { escapeHtml, safeHex } from "./vehicleIcon";
+import { serverNow } from "@/lib/realtime";
+
+/** A becsült (nem GPS) helyzet magyarázata a buborékban. */
+function estimateNote(raw: LiveVehicle): string | null {
+  if (!raw.estimated) return null;
+  if (raw.silentSince) return `jel nélkül ${Math.max(1, Math.round((serverNow() - raw.silentSince) / 60))} perce, becsült helyzet`;
+  if (raw.id.startsWith("~")) return "jel nélküli menet, becsült helyzet";
+  return "menetrendből becsült helyzet";
+}
 
 /** A jármű buborékja (megnyitáskor készül, így mindig a friss adatot mutatja). A 2D és a 3D térkép közös. */
 export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
@@ -21,6 +30,9 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
   // vonatnál a vonatszám (és a név), máshol a rendszám  a Volán-azonosító előtag nélkül
   const idTitle = rail ? "Vonat" : "Rendszám";
   const idText = rail ? escapeHtml(`${raw.trainNo ?? ""}${raw.trainName ? ` ${raw.trainName}` : ""}`.trim() || "") : escapeHtml(displayVehicleId(raw.id, raw.plate));
+  // a jel nélküli menetnek nincs ismert busza: a forda szerinti tipp, ha van
+  const ghost = raw.id.startsWith("~");
+  const idPart = ghost ? (raw.likelyId ? `Valószínűleg ${escapeHtml(raw.likelyId)}` : null) : `${idTitle} ${idText}`;
   const delay = vehicleDelay(raw);
   const mav = raw.delaySec != null && raw.mode !== "bus" && raw.mode !== "tram" ? " (MÁV)" : "";
   const delayMin = delay == null ? 0 : Math.round(Math.abs(delay) / 60);
@@ -32,7 +44,7 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
         : delay > 0
           ? { text: `${delayMin} perc késés${mav}`, tone: "--late" }
           : { text: `${delayMin} perccel korábban${mav}`, tone: "--early" };
-  const meta = [`${idTitle} ${idText}`, speed, raw.estimated ? "menetrendből becsült helyzet" : null].filter(Boolean).join(" · ");
+  const meta = [idPart, raw.estimated ? null : speed, estimateNote(raw)].filter(Boolean).join(" · ");
   const btn =
     "display:block;width:100%;padding:9px 6px;border-radius:9px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;";
   return `
@@ -45,11 +57,15 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
           <div style="margin-top:${delayLine ? "2px" : "12px"};font-size:12px;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums">${meta}</div>
           ${
             v.tripId && actions
-              ? `<div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              ? `<div style="margin-top:14px;display:grid;grid-template-columns:${ghost ? "1fr" : "1fr 1fr"};gap:6px">
                    <button type="button" data-trip="${v.tripId}" data-veh="${v.id}"
                       style="${btn}border:1px solid hsl(var(--border));background:hsl(var(--secondary));color:hsl(var(--foreground))">Követés</button>
-                   <button type="button" data-board="${v.tripId}" data-veh="${v.id}"
-                      style="${btn}border:0;background:hsl(var(--primary));color:hsl(var(--primary-foreground))">Felszálltam</button>
+                   ${
+                     ghost
+                       ? ""
+                       : `<button type="button" data-board="${v.tripId}" data-veh="${v.id}"
+                      style="${btn}border:0;background:hsl(var(--primary));color:hsl(var(--primary-foreground))">Felszálltam</button>`
+                   }
                  </div>`
               : ""
           }

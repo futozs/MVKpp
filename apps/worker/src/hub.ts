@@ -45,6 +45,7 @@ import type { MotionPredictor } from "./motion/live.ts";
 import type { Parking } from "./parking.ts";
 import type { FleetBoard } from "./fleet.ts";
 import type { TrafficMonitor } from "./traffic.ts";
+import type { SilentTrips } from "./silent.ts";
 import type { VehiclePredictor } from "./predict.ts";
 
 /** `gz`: a kliens kéri, hogy a nagy üzenet gzip-pel tömörített bináris keretben jöjjön (a web igen, az iOS nem) */
@@ -102,6 +103,7 @@ export class Hub {
   private wss: WebSocketServer;
   private clients = new Set<Client>();
   private lastVehicles = new Map<string, string>();
+  private lastRich = new Map<string, string>();
   private lastSent = new Map<string, string>(); // téma → utolsó küldött tartalom (változásfigyeléshez)
   /** téma → feliratkozók; a tick és a megálló-frissítés csak ezen megy végig, nem minden kliensen */
   private subs = new Map<string, Set<Client>>();
@@ -116,6 +118,7 @@ export class Hub {
   advent: AdventTracker | null = null;
   fleet: FleetBoard | null = null;
   traffic: TrafficMonitor | null = null;
+  silent: SilentTrips | null = null;
   /** járművenként az utolsó jel helye/ideje és a simított tempó (a régi pályához) */
   private pace = new Map<string, { trip: string; a: number; t: number; pace: number }>();
   private insights: TripInsights;
@@ -223,7 +226,8 @@ export class Hub {
   private async initial(c: Client, topic: string) {
     if (topic === "vehicles" || topic.startsWith("vehicles@")) {
       const keep = this.vehicleFilter(topic);
-      return this.send(c, { t: "vehicles", topic, full: this.engine.snapshot.decoded.filter(keep).map((v) => this.withMotion(v)), at: this.engine.snapshot.fetchedAt });
+      const list = topic === "vehicles" ? this.engine.snapshot.decoded : this.richVehicles();
+      return this.send(c, { t: "vehicles", topic, full: list.filter(keep).map((v) => this.withMotion(v)), at: this.engine.snapshot.fetchedAt });
     }
     if (topic === "parking") return this.send(c, { t: "parking", id: "", data: this.parking.snapshot() });
     if (topic === "fleet" && this.fleet) return this.send(c, { t: "fleet", topic, id: "", data: this.fleet.snapshot() });
@@ -238,6 +242,30 @@ export class Hub {
       for (const [id, r] of this.engine.todayRuns) trips[id] = journalRecord(r, this.engine.matcher.liveDelay(id, now));
       return this.send(c, { t: "runs", date: ymd, full: trips });
     }
+  }
+
+  /** A feed járművei, a jel nélküli MVK-buszok becslésével (a feedbeli elavult jelüket felülírva). */
+  private richVehicles(): DecodedVehicle[] {
+    const est = this.silent?.list() ?? [];
+    if (!est.length) return this.engine.snapshot.decoded;
+    const byId = new Map<string, DecodedVehicle>(this.engine.snapshot.decoded.map((v) => [v.id, v]));
+    for (const v of est) byId.set(v.id, v);
+    return [...byId.values()];
+  }
+
+  private diffVehicles(list: DecodedVehicle[], last: Map<string, string>, moving: (v: DecodedVehicle) => DecodedVehicle & { motion: unknown }) {
+    const upd: (DecodedVehicle & { motion: unknown })[] = [];
+    const seen = new Set<string>();
+    for (const v of list) {
+      seen.add(v.id);
+      const sig = `${v.timestamp}|${v.lat}|${v.lon}|${v.tripId}|${v.bearing}|${v.delaySec ?? ""}|${v.estimated ? 1 : 0}`;
+      if (last.get(v.id) === sig) continue;
+      upd.push(moving(v));
+      last.set(v.id, sig);
+    }
+    const del = [...last.keys()].filter((id) => !seen.has(id));
+    for (const id of del) last.delete(id);
+    return { upd, del };
   }
 
   /** `stop:<id>` vagy `stop:<id>@modes` téma adata (a régi téma csak MVK) */
@@ -354,6 +382,7 @@ export class Hub {
 
   /** `offset`: a feed helyi idős időbélyegeinek eltolása (egy körön belül állandó) */
   private withMotion(v: DecodedVehicle, offset = serviceClock().offset) {
+    if ("motion" in v) return v as DecodedVehicle & { motion: unknown };
     // a saját illesztőnk mért késése (a térkép késés-szűrőjéhez; a regionálisnál a hivatalos is ott van)
     const liveDelaySec = v.tripId ? this.engine.matcher.liveDelay(v.tripId, nowUnix()) : null;
     return { ...v, motion: this.motionOf(v, offset), liveDelaySec };
@@ -366,32 +395,35 @@ export class Hub {
   }
 
   private tick() {
-    // Járművek: csak a változott sorok, témánként (mód szerint) szűrve.
-    const cur = new Map<string, DecodedVehicle>();
-    for (const v of this.engine.snapshot.decoded) cur.set(v.id, v);
-    const upd: (DecodedVehicle & { motion: unknown })[] = [];
+    // Járművek: csak a változott sorok, témánként (mód szerint) szűrve. A régi `vehicles` téma
+    // (iOS) a feed járműveit kapja, ahogy eddig; a módos témák a jel nélküli buszok becslését is.
     const offset = serviceClock().offset;
-    for (const [id, v] of cur) {
-      const sig = `${v.timestamp}|${v.lat}|${v.lon}|${v.tripId}|${v.bearing}|${v.delaySec ?? ""}`;
-      if (this.lastVehicles.get(id) !== sig) {
-        upd.push(this.withMotion(v, offset));
-        this.lastVehicles.set(id, sig);
-      }
+    const decoded = this.engine.snapshot.decoded;
+    const withMotion = new Map<string, DecodedVehicle & { motion: unknown }>();
+    const moving = (v: DecodedVehicle) => {
+      let m = withMotion.get(v.id);
+      if (!m) withMotion.set(v.id, (m = this.withMotion(v, offset)));
+      return m;
+    };
+    type Diff = { upd: (DecodedVehicle & { motion: unknown })[]; del: string[] };
+    let rich: Diff | null = null;
+    let plain: Diff | null = null;
+    for (const [topic, subs] of this.subs) {
+      if (topic !== "vehicles" && !topic.startsWith("vehicles@")) continue;
+      const old = topic === "vehicles";
+      const diff = old ? (plain ??= this.diffVehicles(decoded, this.lastVehicles, moving)) : (rich ??= this.diffVehicles(this.richVehicles(), this.lastRich, moving));
+      if (!diff.upd.length && !diff.del.length) continue;
+      const keep = this.vehicleFilter(topic);
+      const u = diff.upd.filter(keep);
+      // a törölt jármű módját már nem tudjuk: a régi téma csak az MVK-azonosítókat kapja
+      const d = old ? diff.del.filter((id) => isMvkId(id)) : diff.del;
+      if (!u.length && !d.length) continue;
+      const msg = new Out(JSON.stringify({ t: "vehicles", topic, upd: u, del: d, at: this.engine.snapshot.fetchedAt }));
+      for (const c of subs) this.sendRaw(c, msg);
     }
-    const del = [...this.lastVehicles.keys()].filter((id) => !cur.has(id));
-    for (const id of del) this.lastVehicles.delete(id);
-    if (upd.length || del.length) {
-      for (const [topic, subs] of this.subs) {
-        if (topic !== "vehicles" && !topic.startsWith("vehicles@")) continue;
-        const keep = this.vehicleFilter(topic);
-        const u = upd.filter(keep);
-        // a törölt jármű módját már nem tudjuk: a régi téma csak az MVK-azonosítókat kapja
-        const d = topic === "vehicles" ? del.filter((id) => isMvkId(id)) : del;
-        if (!u.length && !d.length) continue;
-        const msg = new Out(JSON.stringify({ t: "vehicles", topic, upd: u, del: d, at: this.engine.snapshot.fetchedAt }));
-        for (const c of subs) this.sendRaw(c, msg);
-      }
-    }
+    // senki nem figyeli: a következő feliratkozó úgyis a teljes listát kapja
+    if (!plain) this.lastVehicles.clear();
+    if (!rich) this.lastRich.clear();
 
     // Megállók és menetek: újraszámolás, küldés csak változáskor (a lastSent a leiratkozáskor ürül).
     for (const t of this.subs.keys()) {

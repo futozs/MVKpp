@@ -41,6 +41,10 @@ export type DecodedVehicle = {
   delaySec?: number | null;
   /** v3: menetrendből becsült helyzet, nem GPS */
   estimated?: boolean;
+  /** v3: jel nélküli MVK-menet becslése: az utolsó valódi jel ideje (unix), ha volt ezen a meneten */
+  silentSince?: number;
+  /** v3: jel nélküli menetnél a forda szerint valószínű jármű */
+  likelyId?: string;
   /** v3: honnan jött a jel ("otp2" = MÁV+; hiányzik = natív MVK) */
   source?: "otp2";
 };

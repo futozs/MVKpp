@@ -20,6 +20,7 @@ import { migrate } from "@mvk/db/migrate";
 import { config } from "./config.ts";
 import { Engine } from "./engine.ts";
 import { FeedManager } from "./feeds.ts";
+import { SilentTrips } from "./silent.ts";
 import { Hub } from "./hub.ts";
 import { AdventTracker } from "./advent.ts";
 import { registerAdmin } from "./http/admin.ts";
@@ -103,6 +104,7 @@ async function main() {
   hub.advent = advent;
   hub.fleet = fleet;
   hub.traffic = traffic;
+  hub.silent = new SilentTrips(engine, forecaster, predictor);
   const news = new NewsSource(feeds);
   const ctx = { engine, feeds, predictor, parking, forecaster, traffic, fleet, insights, motion, news, regionalFeeds, regionalRt, startedAt: Date.now(), hubStats: () => hub.status() };
   registerCompat(router, ctx);

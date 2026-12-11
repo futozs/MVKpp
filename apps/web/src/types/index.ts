@@ -101,6 +101,10 @@ export interface LiveVehicle {
   delaySec?: number | null;
   /** v3: menetrendből becsült helyzet (nem GPS) */
   estimated?: boolean;
+  /** v3: jel nélküli MVK-busz becslése: az utolsó valódi jel ideje (unix), ha volt ezen a meneten */
+  silentSince?: number;
+  /** v3: jel nélküli menetnél a forda szerint valószínű jármű */
+  likelyId?: string;
   /** v3: "otp2" = a MÁV+ adatából (regionális, vagy MVK tartalékban) */
   source?: "otp2";
   /** v3 (WebSocket): a saját illesztőnk mért késése most (mp) */

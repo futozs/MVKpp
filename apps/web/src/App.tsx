@@ -90,6 +90,8 @@ export function App() {
   const [routes, setRoutes] = useState<Record<string, Route>>({});
   const [gtfsMeta, setGtfsMeta] = useState<GtfsMeta | null>(null);
   const [liveVehicles, setLiveVehicles] = useState<LiveVehicle[]>([]);
+  // a fejléc száma a jellel kint lévő járműveké; a jel nélküli busz becslése nem számít bele
+  const signalCount = useMemo(() => liveVehicles.filter((v) => !v.estimated).length, [liveVehicles]);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -410,7 +412,7 @@ export function App() {
           <Header
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            vehicleCount={liveVehicles.length}
+            vehicleCount={signalCount}
             lastUpdated={lastUpdated}
             isRefreshing={isRefreshing}
             onManualRefresh={fetchLivePositions}
@@ -421,7 +423,7 @@ export function App() {
           <MobileHeader
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            vehicleCount={liveVehicles.length}
+            vehicleCount={signalCount}
             lastUpdated={lastUpdated}
             isRefreshing={isRefreshing}
             onManualRefresh={fetchLivePositions}
