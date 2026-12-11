@@ -26,9 +26,9 @@ describe("járműtípus pályaszámból", () => {
     expect(fleetTypeOf("209")?.model).toBe("Tatra KT8D5");
   });
 
-  it("4xx, 7xx, 8xx: magas padló, típus nélkül", () => {
-    for (const id of ["427", "708", "793", "814"]) expect(fleetTypeText(fleetTypeOf(id)!)).toBe("magas padló");
-    expect(fleetTypeTitle(fleetTypeOf("708")!)).toBeNull();
+  it("4xx, 7xx, 8xx: magas padlós csuklós MAN SG263", () => {
+    for (const id of ["427", "708", "793", "814"]) expect(fleetTypeText(fleetTypeOf(id)!)).toBe("csuklós · magas padló · nincs klíma");
+    expect(fleetTypeTitle(fleetTypeOf("708")!)).toBe("MAN A75 SG263, 2002");
   });
 
   it("ismeretlen: lízingelt, egyéb, regionális, becsült menet", () => {

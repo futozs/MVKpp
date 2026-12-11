@@ -3,8 +3,8 @@
  * (mvkzrt.hu/az-mvk-rol/rolunk/jarmuallomany), a kiegészítések a felhasználótól.
  * A pályaszám évkódos: 16xx a 2016-os MAN-ok, 22xx a 2022-es, 26xx a 2025–26-os
  * BYD-k, 23xx a 2023-as Iveco midik, 600–630 a Škoda-villamosok, 15–49 a 2006-os
- * Neoplanok, 2xx a Tatra-villamosok (202 az adventi). A 4xx/7xx/8xx kocsik magas
- * padlósak, a típusuk nem ismert. A 65–69 lízingelt busz: a típusa nem ismert.
+ * Neoplanok, 2xx a Tatra-villamosok (202 az adventi). A 4xx/7xx/8xx kocsik a
+ * 2002-es magas padlós csuklós MAN SG263-asok. A 65–69 lízingelt busz: a típusa nem ismert.
  *
  * A 26xx-en belül a négy csuklós BYD helye a vonalbeosztásból jön (a 2602–2604
  * a csuklós vonalakon jár); a felhasználó megerősítette.
@@ -27,14 +27,15 @@ export type FleetType = {
 
 type Range = { from: number; to: number; type: FleetType };
 
-const HIGH_FLOOR: FleetType = { model: null, year: null, body: null, lowFloor: false, ac: null, electric: false };
+/** a 4xx, 7xx és 8xx kocsik: magas padlós csuklós MAN-ok, klíma nélkül */
+const MAN_SG263: FleetType = { model: "MAN A75 SG263", year: "2002", body: "articulated", lowFloor: false, ac: "no", electric: false };
 
 const RANGES: Range[] = [
   { from: 15, to: 49, type: { model: "Neoplan N4522 Centroliner", year: "2006", body: "articulated", lowFloor: true, ac: "weak", electric: false } },
   { from: 200, to: 299, type: { model: "Tatra KT8D5", year: "1986–1990", body: "tram", lowFloor: false, ac: "no", electric: true } },
-  { from: 400, to: 499, type: HIGH_FLOOR },
+  { from: 400, to: 499, type: MAN_SG263 },
   { from: 600, to: 630, type: { model: "Škoda 26T", year: "2013", body: "tram", lowFloor: true, ac: "yes", electric: true } },
-  { from: 700, to: 899, type: HIGH_FLOOR },
+  { from: 700, to: 899, type: MAN_SG263 },
   { from: 1601, to: 1640, type: { model: "MAN Lion's City A21 CNG", year: "2016", body: "solo", lowFloor: true, ac: "yes", electric: false } },
   { from: 1641, to: 1675, type: { model: "MAN Lion's City A40 CNG", year: "2016", body: "articulated", lowFloor: true, ac: "yes", electric: false } },
   { from: 2201, to: 2210, type: { model: "BYD K9UD (eBus B12)", year: "2022", body: "solo", lowFloor: true, ac: "yes", electric: true } },
