@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRightLeft, Cloud, CloudOff, Map as MapIcon, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
+import { ArrowRightLeft, BarChart3, Cloud, CloudOff, Map as MapIcon, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import { journeyDelay, rideStats } from "@mvk/core/rideStats";
 import { ChartFrame } from "@/components/charts/Charts";
 import { RouteTile } from "@/components/transit/RouteTile";
@@ -29,6 +29,7 @@ export function RidesPanel() {
   const [fixing, setFixing] = useState<Ride[] | null>(null);
   /** utólagos felvétel: új utazás (`[]`), vagy egy már rögzített út körbeutazásként meghosszabbítva */
   const [adding, setAdding] = useState<Ride[] | null>(null);
+  const [showStats, setShowStats] = useState(false);
   const loggedIn = Boolean(getSession());
   const loopRoutes = useLoopRoutes();
   useDelayBackfill(rides);
@@ -60,9 +61,16 @@ export function RidesPanel() {
               : "Csak ezen az eszközön  jelentkezz be, és minden feltöltődik"}
           </p>
         </div>
-        <Button size="sm" variant="outline" onClick={() => setAdding([])}>
-          <Plus /> Utazás hozzáadása
-        </Button>
+        <div className="flex gap-2">
+          {rides.length ? (
+            <Button size="sm" variant={showStats ? "default" : "outline"} aria-pressed={showStats} onClick={() => setShowStats((v) => !v)}>
+              <BarChart3 /> Statisztikák
+            </Button>
+          ) : null}
+          <Button size="sm" variant="outline" onClick={() => setAdding([])}>
+            <Plus /> Utazás hozzáadása
+          </Button>
+        </div>
       </header>
 
       {!rides.length ? (
@@ -73,10 +81,10 @@ export function RidesPanel() {
             A térképen kövess egy buszt, és nyomd meg a „Felszálltam” gombot: megadod, hol szálltál fel és hol szállsz le (vagy hogy körbeutazol), a többit az app intézi. Egy korábbi utat a menetrendből is felvehetsz.
           </p>
         </div>
+      ) : showStats ? (
+        <RideStatsView s={s} fleetSize={fleetSize} />
       ) : (
         <>
-          <RideStatsView s={s} fleetSize={fleetSize} />
-
           <ChartFrame title="Utazások" hint="A legutóbbi elöl">
             <ul className="divide-y divide-border/60">
               {trips.slice(0, 200).map((chain) => (

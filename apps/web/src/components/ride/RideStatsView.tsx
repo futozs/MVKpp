@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Clock, MapPin, Route as RouteIcon, Timer, Trophy } from "lucide-react";
 import type { RideStats } from "@mvk/core/rideStats";
-import { BarChart, ChartFrame, RankBars, StatTile } from "@/components/charts/Charts";
+import { BarChart, ChartFrame, StatTile } from "@/components/charts/Charts";
 import { RouteTile } from "@/components/transit/RouteTile";
 import { delayLabel, delayTone } from "@/components/transit/DelayBar";
 import { displayVehicleId } from "@/lib/modes";
@@ -23,53 +23,23 @@ export function formatMinutes(minutes: number): string {
 
 const fmtS = (s: number) => formatMinutes(Math.round(s / 60));
 
-function DelayPart({ swatch, label, value, note }: { swatch: string; label: string; value: number; note: string }) {
-  return (
-    <div>
-      <dt className="flex items-center gap-2 text-[13px] text-muted-foreground">
-        <span className={cn("h-2.5 w-2.5 shrink-0 rounded-sm", swatch)} aria-hidden />
-        {label}
-      </dt>
-      <dd className="mt-1 pl-[18px] text-lg font-semibold tabular-nums">{fmtS(value)}</dd>
-      <dd className="pl-[18px] text-[12px] leading-snug text-muted-foreground">{note}</dd>
-    </div>
-  );
-}
-
-/**
- * A késésekből összegyűlt idő: a buszon a menetrendhez képest plusz eltöltött
- * idő (az út végén ennyivel nagyobb volt a késés, mint az elején), és a megállóban
- * a késő buszra várva töltött.
- */
+/** A késésekből összegyűlt idő: a buszon plusz eltöltött, és a megállóban a késő buszra várt. */
 function DelayHero({ s }: { s: RideStats<Ride> }) {
   const total = s.extraOnboardS + s.lateWaitS;
-  const measured = `${s.delayMeasured} / ${s.journeys} utadnál ismert a fel- és leszálláskori késés.`;
-  if (total < 60) {
-    return (
-      <section className="rounded-2xl border border-border bg-card px-4 py-4 sm:px-6 sm:py-5">
-        <h3 className="text-lg font-semibold tracking-tight">Eddig nem vett el tőled időt a késés</h3>
-        <p className="mt-1 text-[12px] text-muted-foreground">{measured}</p>
-      </section>
-    );
-  }
-  const onboardPct = (100 * s.extraOnboardS) / total;
   return (
-    <section className="rounded-2xl border border-border bg-card px-4 py-4 sm:px-6 sm:py-5">
-      <h3 className="text-balance text-xl font-semibold tracking-tight sm:text-2xl">
-        <span className="font-bold tabular-nums text-late">{fmtS(total)}</span> ment el a késések miatt
-      </h3>
-
-      <div className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-        {s.extraOnboardS > 0 ? <span className="h-full bg-late" style={{ width: `${onboardPct}%` }} /> : null}
-        {s.lateWaitS > 0 ? <span className="h-full flex-1 bg-late/40" /> : null}
-      </div>
-
-      <dl className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-8">
-        <DelayPart swatch="bg-late" label="A buszon ülve" value={s.extraOnboardS} note="Ennyivel tartottak tovább az útjaid a menetrendnél." />
-        <DelayPart swatch="bg-late/40" label="A megállóban várva" value={s.lateWaitS} note="Ennyit vártál pluszban a késve érkező buszokra." />
-      </dl>
-
-      <p className="mt-4 border-t border-border/60 pt-3 text-[11.5px] text-muted-foreground">{measured}</p>
+    <section className="rounded-2xl border border-border bg-card px-4 py-4 sm:px-6">
+      {total < 60 ? (
+        <h3 className="text-lg font-semibold tracking-tight">Eddig nem vett el tőled időt a késés</h3>
+      ) : (
+        <>
+          <h3 className="text-balance text-xl font-semibold tracking-tight">
+            <span className="font-bold tabular-nums text-late">{fmtS(total)}</span> ment el a késések miatt
+          </h3>
+          <p className="mt-1 text-[13px] tabular-nums text-muted-foreground">
+            {fmtS(s.extraOnboardS)} a buszon · {fmtS(s.lateWaitS)} várakozás
+          </p>
+        </>
+      )}
     </section>
   );
 }
@@ -131,28 +101,16 @@ export function RideStatsView({ s, fleetSize }: { s: RideStats<Ride>; fleetSize:
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         <StatTile label="Utazás" value={s.journeys} sub={s.loops ? `ebből ${s.loops} körbeutazás` : undefined} />
-        <StatTile label="Megtett út" value={`${nf.format(s.km)} km`} sub="megállóról megállóra, légvonalban" />
+        <StatTile label="Megtett út" value={`${nf.format(s.km)} km`} />
         <StatTile label="Buszon töltött idő" value={formatMinutes(s.minutes)} />
         <StatTile label="Begyűjtött rendszám" value={s.vehicles.length} sub={fleetSize ? `a flotta ${fleetSize} járművéből` : undefined} tone="live" />
-        <StatTile label="Begyűjtött megálló" value={s.stopsCollected.length} sub="ahol fel- vagy leszálltál" tone="live" />
+        <StatTile label="Begyűjtött megálló" value={s.stopsCollected.length} tone="live" />
         <StatTile
           label="Pontos busz"
           value={s.onTimePct != null ? `${s.onTimePct}%` : ""}
           sub="felszálláskor ±1 percen belül"
           tone={s.onTimePct != null && s.onTimePct >= 70 ? "ontime" : "late"}
         />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <ChartFrame title="Hol szállsz fel" hint="A felszállásaid helye">
-          <RankBars rows={s.boardStops.slice(0, 7).map((x) => ({ label: x.name, value: x.n, display: `${x.n}×`, barClass: "bg-primary/70" }))} />
-        </ChartFrame>
-        <ChartFrame title="Hol szállsz le" hint="A leszállásaid helye">
-          <RankBars rows={s.alightStops.slice(0, 7).map((x) => ({ label: x.name, value: x.n, display: `${x.n}×`, barClass: "bg-live/70" }))} />
-        </ChartFrame>
-        <ChartFrame title="Leggyakoribb útjaid" hint="Honnan hová">
-          <RankBars rows={s.pairs.slice(0, 7).map((x) => ({ label: `${x.from} → ${x.to}`, value: x.n, display: `${x.n}×`, barClass: "bg-primary/45" }))} />
-        </ChartFrame>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
