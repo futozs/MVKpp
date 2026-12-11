@@ -44,3 +44,4 @@ export * from "./apns.ts";
 export * from "./fleet.ts";
 export * from "./tramLine.ts";
 export * from "./fleetHistory.ts";
+export * from "./popularStops.ts";

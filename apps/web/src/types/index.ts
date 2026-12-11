@@ -1,6 +1,9 @@
 /** Közlekedési mód: MVK villamos, MVK busz, Volán (helyközi busz), vasút. */
 export type TransitMode = "tram" | "bus" | "coach" | "rail";
 
+/** a térkép megállói: mind, csak a csomópontok, vagy csak a figyeltek */
+export type StopSet = "all" | "popular" | "watched";
+
 export interface Stop {
   id: string;
   code: string;
@@ -245,7 +248,8 @@ export interface FilterState {
   nearMeKm: number | null;
   sort: VehicleSort;
   stops: boolean;
-  onlyWatched: boolean;
+  /** melyik megállók látszanak a térképen */
+  stopSet: StopSet;
   shape: boolean;
   rstops: boolean;
   labels: boolean;

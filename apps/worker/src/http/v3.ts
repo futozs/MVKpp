@@ -1,5 +1,5 @@
 /** v3 motor-végpontok: menet-részletek, idővonal (múltbeli helyzetek), élő zavarok. */
-import { endsAtLoop, isMvkId, isPlausibleIso, localMidnightUnix, nowUnix, parseModes, parseMvkTripId, secToHm, serviceClock, terminusKind, tripStopRows, type Feed } from "@mvk/core";
+import { endsAtLoop, isMvkId, isPlausibleIso, localMidnightUnix, nowUnix, parseModes, parseMvkTripId, popularStopIds, secToHm, serviceClock, terminusKind, tripStopRows, type Feed } from "@mvk/core";
 import { cached } from "@mvk/cache";
 import { sql } from "@mvk/db";
 import { HttpError, sendJson, type Router } from "./router.ts";
@@ -266,6 +266,17 @@ export function registerV3(r: Router, ctx: Ctx) {
     const out = transferOptions(engine, ctx.insights, tripId, stopId);
     if (!out) throw new HttpError(404, "a menet nem áll meg itt, vagy még nincs betöltve a mai menetrend");
     sendJson(req, res, 200, out, { "cache-control": "no-store" });
+  });
+
+  /** A térkép „népszerű megállók” nézete: a mai menetrend csomópontjai (napi gyorsítótárral). */
+  let popular: { date: string; ids: string[] } | null = null;
+  r.get("/engine/stops/popular", (req, res) => {
+    if (popular?.date !== engine.today) {
+      const day = feeds.cachedDay(engine.today);
+      if (!day) throw new HttpError(503, "még nincs betöltve a mai menetrend");
+      popular = { date: engine.today, ids: popularStopIds(day.feed, day.services) };
+    }
+    sendJson(req, res, 200, popular, { "cache-control": "public, max-age=3600" });
   });
 
   /** Vonal-hőtérkép: megálló × óra  késés és késésnövekmény (lezárt napokból). */

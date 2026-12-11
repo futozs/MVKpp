@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Box, Crosshair, History, LocateFixed, Minus, Plus, RotateCw, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, Box, Crosshair, History, LocateFixed, RotateCw, SlidersHorizontal, X } from "lucide-react";
 import type { FilterState, LiveVehicle, Route, Stop, TripPathResponse } from "@/types";
 import { useGeo } from "@/context/GeoContext";
 import { distanceKm, nearest } from "@/lib/geo";
@@ -11,7 +11,8 @@ import { safeHex, vehicleIdText } from "./vehicleIcon";
 import { useLiveTraffic } from "./liveTraffic";
 import { useRouteShapes } from "./useRouteShapes";
 import { api } from "@/services/api";
-import { MapControl, MapControlGroup, MapCorner, MapGroupButton } from "./controls/MapControl";
+import { API_BASE } from "@/lib/apiBase";
+import { MapControl, MapCorner } from "./controls/MapControl";
 import { MapLayersControl } from "./controls/MapLayersControl";
 import { MapSearch } from "./controls/MapSearch";
 import { NewsButton } from "@/components/news/NewsButton";
@@ -35,6 +36,23 @@ const MAP_3D_KEY = "mvk_map_3d";
 const NO_ROUTES: string[] = [];
 const NO_VEHICLES: LiveVehicle[] = [];
 const NO_STOPS: Stop[] = [];
+
+/** A mai menetrend csomópontjai (worker: legalább 10 vonal vagy 400 napi indulás); csak bekapcsolva tölt. */
+function usePopularStopIds(enabled: boolean): string[] | null {
+  const [ids, setIds] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!enabled || ids) return;
+    let alive = true;
+    fetch(`${API_BASE}/engine/stops/popular`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ ids: string[] }>) : Promise.reject(new Error(String(r.status)))))
+      .then((d) => alive && setIds(d.ids))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [enabled, ids]);
+  return ids;
+}
 /** Miskolc belváros, ha még nincs mentett nézet */
 const DEFAULT_VIEW: MapView = { lat: 48.104, lon: 20.79, zoom: 12 };
 
@@ -351,6 +369,7 @@ export function TransitMap({
 
   const activeFilters = activeFilterCount(filters);
   const summary = activeFilters ? filterSummary(filters, routes, vehicleResults.length) : "";
+  const onRoad = vehicleResults.filter((v) => v.lat != null && v.lon != null).length;
   const look = lookById(tileLayerId);
   const credits = [CREDIT_OSM, CREDIT_PROTOMAPS, ...(look.satellite ? [CREDIT_ESRI] : []), ...(is3d || look.topo ? [CREDIT_DEM] : [])];
 
@@ -392,12 +411,15 @@ export function TransitMap({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusTripId, focusVehicleId, focusPath, focusLive, routes, historyOn]);
+  const popularIds = usePopularStopIds(filters.stops && filters.stopSet === "popular");
   const mapStops = useMemo(() => {
     if (!filters.stops || focusTripId) return NO_STOPS;
-    if (!filters.onlyWatched) return stops;
-    const watched = new Set(monitoredStopIds);
-    return stops.filter((s) => watched.has(s.id));
-  }, [filters.stops, filters.onlyWatched, focusTripId, stops, monitoredStopIds]);
+    if (filters.stopSet === "all") return stops;
+    const keep = new Set(filters.stopSet === "watched" ? monitoredStopIds : (popularIds ?? []));
+    // a figyelt megálló a népszerűek között is ott marad
+    if (filters.stopSet === "popular") for (const id of monitoredStopIds) keep.add(id);
+    return stops.filter((s) => keep.has(s.id));
+  }, [filters.stops, filters.stopSet, focusTripId, stops, monitoredStopIds, popularIds]);
   const ridePosition = geo.isActive && !geo.isStale ? geo.position : null;
 
   return (
@@ -506,7 +528,16 @@ export function TransitMap({
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-              ) : null}
+              ) : historyOn ? null : (
+                <p
+                  role="status"
+                  title="Most úton lévő járművek"
+                  className="pointer-events-auto flex h-11 shrink-0 items-center gap-2 rounded-xl border border-border/80 bg-card/90 px-3 text-[12.5px] text-muted-foreground shadow-md backdrop-blur-md"
+                >
+                  <span aria-hidden className="h-2 w-2 rounded-full bg-live" />
+                  <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">{onRoad}</span> jármű
+                </p>
+              )}
             </>
           )}
         </MapCorner>
@@ -550,18 +581,13 @@ export function TransitMap({
           </MapCorner>
         )}
 
-        {/* Jobb lent: idővonal, nagyítás (asztalon), helyzetem; az idővonal-sáv fölé emelkedik. */}
+        {/* Jobb lent: helyzetem, alatta az idővonal; az idővonal-sáv fölé emelkedik. */}
         <MapCorner corner="bottom-right" className={cn(dock && DOCK_INSET)} style={historyOn && timelineInset > 0 ? { bottom: timelineInset + 8 } : undefined}>
           {geo.error && (geoAsked || geo.status !== "denied") ? (
             <p role="status" className="pointer-events-auto max-w-[220px] rounded-xl border border-border/80 bg-card/90 px-3 py-2 text-[11.5px] text-muted-foreground shadow-md backdrop-blur-md">
               {geo.error}
             </p>
           ) : null}
-          {historyOn ? null : <MapControl icon={History} label="Idővonal" showLabel="wide" title="Visszanézhető, merre jártak a járművek" onClick={openHistory} />}
-          <MapControlGroup label="Nagyítás" className="hidden md:flex">
-            <MapGroupButton icon={Plus} label="Nagyítás" onClick={() => liveRef.current?.zoomBy(1)} />
-            <MapGroupButton icon={Minus} label="Kicsinyítés" onClick={() => liveRef.current?.zoomBy(-1)} />
-          </MapControlGroup>
           <MapControl
             icon={LocateFixed}
             label={geo.position ? "Ugrás a helyzetemre" : "Helymeghatározás bekapcsolása"}
@@ -570,6 +596,7 @@ export function TransitMap({
             disabled={geo.status === "requesting"}
             onClick={handleLocate}
           />
+          {historyOn ? null : <MapControl icon={History} label="Idővonal" showLabel="wide" title="Visszanézhető, merre jártak a járművek" onClick={openHistory} />}
         </MapCorner>
 
         <p className="absolute bottom-0.5 left-1/2 z-overlay flex -translate-x-1/2 gap-1.5 whitespace-nowrap rounded px-1.5 text-[9px] text-foreground/55">

@@ -65,38 +65,6 @@ export const MapControl = forwardRef<HTMLButtonElement, MapControlProps>(functio
   );
 });
 
-/** Egymáshoz tapadó vezérlők egy kártyán (pl. nagyítás + / −). */
-export function MapControlGroup({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn(
-        "pointer-events-auto flex flex-col overflow-hidden rounded-xl border border-border/80 bg-card/90 shadow-md backdrop-blur-md",
-        "divide-y divide-border/70",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-export function MapGroupButton({ icon: Icon, label, onClick, disabled }: { icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-      className="inline-flex h-11 w-11 items-center justify-center text-foreground transition-colors duration-fast hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:opacity-40"
-    >
-      <Icon aria-hidden className="h-[18px] w-[18px]" />
-    </button>
-  );
-}
-
 type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 const CORNER: Record<Corner, string> = {

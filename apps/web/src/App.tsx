@@ -56,7 +56,7 @@ const DEFAULT_FILTERS: FilterState = {
   nearMeKm: null,
   sort: "route",
   stops: true,
-  onlyWatched: false,
+  stopSet: "all",
   shape: true,
   rstops: false,
   labels: false,
@@ -66,10 +66,10 @@ const DEFAULT_FILTERS: FilterState = {
 };
 
 /** Az elmentett szűrés a mostani alakra: a régi `type` (busz / villamos) a `modes` szűrővé válik. */
-function migrateFilters(saved: Partial<FilterState> & { type?: string }): FilterState {
-  const { type, ...rest } = saved;
+function migrateFilters(saved: Partial<FilterState> & { type?: string; onlyWatched?: boolean }): FilterState {
+  const { type, onlyWatched, ...rest } = saved;
   const modes = Array.isArray(rest.modes) ? rest.modes : type === "bus" ? (["bus"] as FilterState["modes"]) : type === "tram" ? (["tram"] as FilterState["modes"]) : [];
-  return { ...DEFAULT_FILTERS, ...rest, modes };
+  return { ...DEFAULT_FILTERS, ...(onlyWatched ? { stopSet: "watched" as const } : null), ...rest, modes };
 }
 
 export function App() {

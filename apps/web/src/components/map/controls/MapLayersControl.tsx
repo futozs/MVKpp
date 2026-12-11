@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, CloudDownload, Layers, RotateCw } from "lucide-react";
-import type { FilterState } from "@/types";
+import type { FilterState, StopSet } from "@/types";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { MAP_LOOKS } from "../gl/looks";
@@ -9,7 +9,13 @@ import { downloadPack, PACK_SIZE_MB, packState, packSupported, type PackState } 
 import { MapControl } from "./MapControl";
 import { trafficColor } from "../trafficColor";
 
-type LayerKey = "traffic" | "others" | "stops" | "onlyWatched" | "shape" | "labels";
+type LayerKey = "traffic" | "others" | "stops" | "shape" | "labels";
+
+const STOP_SETS: { id: StopSet; label: string }[] = [
+  { id: "all", label: "Mind" },
+  { id: "popular", label: "Népszerű" },
+  { id: "watched", label: "Figyelt" },
+];
 
 /**
  * Térkép (jobb felső sarok): az alaptérkép és a rétegek egy helyen. Korábban
@@ -77,7 +83,6 @@ export function MapLayersControl({
     { key: "traffic", label: "Lassítók", hint: "ahol a busz időt veszít" },
     { key: "others", label: "Többi busz követéskor", hint: "utazás közben is, halványan" },
     { key: "stops", label: "Megállók" },
-    { key: "onlyWatched", label: "Csak a figyelt megállók", hint: `${watchedStops} figyelt`, disabled: !filters.stops },
     { key: "shape", label: "Járatok nyomvonala", hint: "a kiválasztott járatoké" },
     { key: "labels", label: "Rendszám a buszokon" },
   ];
@@ -154,6 +159,7 @@ export function MapLayersControl({
                     aria-label={t.label}
                   />
                 </label>
+                {t.key === "stops" && filters.stops ? <StopSetPicker value={filters.stopSet} watched={watchedStops} onChange={(v) => setFilters((prev) => ({ ...prev, stopSet: v }))} /> : null}
               </li>
             ))}
           </ul>
@@ -161,6 +167,34 @@ export function MapLayersControl({
           {packSupported() ? <OfflinePack state={pack} onStart={() => void startPack()} /> : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Mely megállók látszanak: mind, csak a csomópontok (legalább 10 vonal vagy 400 napi indulás), vagy a figyeltek. */
+function StopSetPicker({ value, watched, onChange }: { value: StopSet; watched: number; onChange: (v: StopSet) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Mely megállók" className="mx-1 mb-1.5 grid grid-cols-3 gap-1 rounded-lg border border-border bg-muted/60 p-1">
+      {STOP_SETS.map((m) => {
+        const disabled = m.id === "watched" && watched === 0;
+        return (
+          <button
+            key={m.id}
+            type="button"
+            role="radio"
+            aria-checked={value === m.id}
+            disabled={disabled}
+            title={m.id === "watched" ? `${watched} figyelt megálló` : m.id === "popular" ? "Ahol legalább 10 vonal vagy napi 400 indulás áll meg" : undefined}
+            onClick={() => onChange(m.id)}
+            className={cn(
+              "h-7 rounded-md px-1 text-[11.5px] font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40",
+              value === m.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground enabled:hover:bg-accent enabled:hover:text-foreground",
+            )}
+          >
+            {m.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

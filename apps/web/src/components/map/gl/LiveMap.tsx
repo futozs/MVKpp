@@ -59,7 +59,6 @@ export type SpriteSource = (t: number, labels: Sprite[], badges: Sprite[]) => vo
 export interface LiveMapHandle {
   flyTo(lat: number, lon: number, zoom: number): void;
   fitBounds(points: [number, number][], maxZoom: number, padding?: number): void;
-  zoomBy(delta: number): void;
   view(): MapView | null;
   resumeFollow(): void;
   /** a követés megáll (mint elhúzáskor): a kamera szabad, a jármű tovább látszik */
@@ -205,10 +204,6 @@ export const LiveMap = forwardRef<LiveMapHandle, LiveMapProps>(function LiveMap(
         ],
         { padding, maxZoom, duration: REDUCED_MOTION ? 0 : 900 },
       );
-    },
-    zoomBy(delta) {
-      const map = engineRef.current?.map;
-      if (map) map.zoomTo(map.getZoom() + delta, { duration: 250 });
     },
     view() {
       const map = engineRef.current?.map;
