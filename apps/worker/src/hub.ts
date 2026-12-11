@@ -60,7 +60,10 @@ const GZ_MIN_BYTES = 1024;
  */
 class Out {
   private z: Buffer | null = null;
-  constructor(readonly text: string) {}
+  readonly text: string;
+  constructor(text: string) {
+    this.text = text;
+  }
   gz(): Buffer {
     return (this.z ??= gzipSync(this.text, { level: 6 }));
   }
