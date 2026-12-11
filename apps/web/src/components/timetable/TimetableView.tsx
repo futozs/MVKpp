@@ -453,7 +453,7 @@ export function TimetableView({
             <button
               type="button"
               onClick={() => onDisruptionsOpenChange(true)}
-              title="Mai zavarok: mi marad ki, mi jön helyette"
+              title="Mai zavarok: törölt és lerobbant menetek"
               className={cn(
                 "flex h-[34px] flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors",
                 "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
