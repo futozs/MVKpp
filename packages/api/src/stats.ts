@@ -219,7 +219,7 @@ const routes: Route[] = [
            SELECT service_date, direction, count(*) FILTER (WHERE status <> 'aborted')::int AS runs FROM trip_run
             WHERE route_short = $1 AND service_date BETWEEN $2 AND $3 GROUP BY 1, 2),
          missed AS (
-           SELECT service_date, count(*)::int AS n FROM incident WHERE route_short = $1 AND kind IN ('missed', 'cancelled') AND service_date BETWEEN $2 AND $3 GROUP BY 1),
+           SELECT service_date, count(*)::int AS n FROM incident WHERE route_short = $1 AND kind = 'cancelled' AND service_date BETWEEN $2 AND $3 GROUP BY 1),
          d AS (
            SELECT service_date, sum(n)::int AS n, sum(n_ontime)::float8 AS ontime, sum(n_early)::float8 AS early, sum(n_late)::float8 AS late,
                   sum(avg_delay_s * n) / nullif(sum(n), 0) AS avg_d, rollup(delay_pct) AS pct

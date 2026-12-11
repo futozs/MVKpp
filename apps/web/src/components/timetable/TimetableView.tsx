@@ -35,7 +35,7 @@ import { RunSummary } from "./RunSummary";
 import { isWaitingAtStart, TimetableGrid } from "./TimetableGrid";
 import { TripNotifyDialog } from "./TripNotifyDialog";
 import { TripProgressRail } from "./TripProgressRail";
-import { DisruptionsDialog, type DisruptionTrip } from "./DisruptionsDialog";
+import { DisruptionsDialog, type PickedTrip } from "./DisruptionsDialog";
 import { useTripActuals } from "@/hooks/useTripActuals";
 import { useCancelledTrips } from "@/hooks/useCancelledTrips";
 import { useTripJournal } from "@/hooks/useTripJournal";
@@ -341,7 +341,7 @@ export function TimetableView({
   }, [routes, query, activeGroup]);
 
   // A zavar-összesítőből választott menet: a mai nap, a vonal és irány, a menet kijelölve.
-  const openDisruptedTrip = (t: DisruptionTrip) => {
+  const openDisruptedTrip = (t: PickedTrip) => {
     onDisruptionsOpenChange(false);
     const today = todayIso();
     if (date === today && selectedRouteId === t.routeId && selectedDir === t.dir && table) {

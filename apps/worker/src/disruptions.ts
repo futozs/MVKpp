@@ -1,41 +1,23 @@
 /**
  * A mai nap zavarai egy helyen, utasnak:
  *  · cancelled  az MVK hivatalosan törölte
- *  · missing    most, 15–90 perce esedékes, egyetlen busz sem vitte (élő észlelés)
- *  · unseen     korábban ma esedékes volt, és nem láttuk elindulni, pedig a
- *                vonal szomszédos meneteit követtük (nincs kihúzva)
+ *  · breakdown  lerobbant: van jele, menet közben 10+ perce áll vagy araszol, és késik
  *
- * A hiányzó adat önmagában nem kimaradás: a garázsmenetet és azt, amelyiket a busz
- * adat nélkül levitt (`quietTripIds`), egyik csoportba sem soroljuk.
+ * A hiányzó jel nem zavar: a busz elindult, csak az OBU nem küld adatot.
  *
  * Menetenként a pótló indulás (ugyanaz a vonal és irány, ugyanonnan) és  ha
  * a kliens megadja a közelében lévő megállókat  hogy ott mikor állt volna meg.
  */
-import {
-  findMissingTrips,
-  isMvkId,
-  isOnDemandTrip,
-  localMidnightUnix,
-  MISSING,
-  type MissingCandidate,
-  type MissingRun,
-  nowUnix,
-  quietTripIds,
-  scheduledLegs,
-  secToHm,
-  type ServiceDay,
-  type StartRisk,
-} from "@mvk/core";
+import { isMvkId, localMidnightUnix, nowUnix, secToHm, type ServiceDay, type StartRisk } from "@mvk/core";
 import type { Engine } from "./engine.ts";
+import type { FleetBoard } from "./fleet.ts";
 import type { TripInsights } from "./insights.ts";
 import type { VehiclePredictor } from "./predict.ts";
 
-/** ugyanaz a nyomvonal ennyin belüli indulással  az MVK más azonosítóval vitte */
-const SAME_PATTERN_S = 4 * 60;
 /** a pótló indulást legfeljebb ennyi időn belül keressük */
 const REPLACEMENT_WITHIN_S = 3 * 3600;
 
-export type DisruptionKind = "cancelled" | "missing" | "unseen";
+export type DisruptionKind = "cancelled" | "breakdown";
 
 export type DisruptionTrip = {
   tripId: string;
@@ -59,47 +41,29 @@ export type DisruptionTrip = {
   upcoming: boolean;
   /** a forda-terv szerint melyik busz vitte volna */
   plannedVehicle: string | null;
+  /** lerobbanásnál: melyik jármű, hol (az utolsó elhagyott megálló), hány percig állt, és most is áll-e */
+  stall?: { vehicleId: string; at: string; minutes: number; delayMin: number; ongoing: boolean };
 };
 
-/** Az élő „valószínűleg kimaradó” menetek (a fejléc jelvénye és az Üzemzavarok kártya). */
-export function liveMissing(engine: Engine, day: ServiceDay, now: number) {
-  const raw = liveMissingRaw(engine, day, now);
-  const quiet = quietTripIds(raw.map((m) => m.tripId), scheduledLegs(day), seenToday(engine));
-  return raw.filter((m) => !quiet.has(m.tripId));
-}
-
-/** A ma látott (nem félbehagyott) menetek és a buszuk  ebből igazoljuk az adat nélkül levitt meneteket. */
-function seenToday(engine: Engine) {
-  return [...engine.todayRuns.values()].filter((r) => r.status !== "aborted").map((r) => ({ tripId: r.tripId, vehicleId: r.vehicleId }));
-}
-
-/** Kimaradásgyanús menetek, mielőtt a hiányzó adatot kiszűrnénk. */
-function liveMissingRaw(engine: Engine, day: ServiceDay, now: number) {
-  if (!engine.poll.lastOkAt || Date.now() - engine.poll.lastOkAt >= 120_000) return [];
-  const nowS = now - localMidnightUnix(engine.today);
-  const candidates: MissingCandidate[] = [];
-  for (const t of day.feed.trips.values()) {
-    // a kimaradás-észlelés az MVK-é (a regionális törlést a MÁV+ hivatalosan jelzi)
-    if (!isMvkId(t.id) || !day.services.has(t.serviceId) || engine.todayRuns.has(t.id) || engine.cancelled.ids.has(t.id)) continue;
-    const st = day.feed.tripStops.get(t.id);
-    const from = st?.length ? day.feed.stops.get(st[0].stopId) : undefined;
-    if (!st || !from || nowS - st[0].dep < MISSING.MIN_LATE_S || nowS - st[0].dep > MISSING.MAX_LATE_S) continue;
-    const route = day.feed.routes.get(t.routeId)?.short ?? t.routeId;
-    candidates.push({ tripId: t.id, route, headsign: t.headsign, depS: st[0].dep, fromLat: from.lat, fromLon: from.lon });
-  }
-  return findMissingTrips(candidates, missingRuns(engine, day), nowS);
-}
-
-function missingRuns(engine: Engine, day: ServiceDay): MissingRun[] {
-  const runs: MissingRun[] = [];
-  for (const run of engine.todayRuns.values()) {
-    if (run.status === "aborted") continue;
-    const running = run.status === "running";
-    const st = running ? day.feed.tripStops.get(run.tripId) : undefined;
-    const to = st?.length ? day.feed.stops.get(st[st.length - 1].stopId) : undefined;
-    runs.push({ route: run.routeShort, schedStartS: run.schedStartS, schedEndS: run.schedEndS, running, toLat: to?.lat ?? null, toLon: to?.lon ?? null });
-  }
-  return runs;
+/** A mai lerobbant menetek; `ongoing`: a busz most is áll. */
+export function liveBreakdowns(fleet: FleetBoard, day: ServiceDay, now: number) {
+  return fleet.breakdownsToday(now).flatMap((b) => {
+    const t = day.feed.trips.get(b.tripId);
+    if (!t) return [];
+    const stopId = day.feed.tripStopsAlong(b.tripId)?.[b.lastStopIdx]?.stopId;
+    return [
+      {
+        tripId: b.tripId,
+        vehicleId: b.vehicleId,
+        route: day.feed.routes.get(t.routeId)?.short ?? t.routeId,
+        headsign: t.headsign,
+        at: stopId ? (day.feed.stops.get(stopId)?.name ?? stopId) : "?",
+        minutes: Math.floor(b.stallS / 60),
+        delayMin: Math.round(b.delayS / 60),
+        ongoing: b.ongoing,
+      },
+    ];
+  });
 }
 
 /** Hamarosan induló menet, amelynek a busza még az előző menetén késik (előre, mielőtt kihúznák). */
@@ -143,7 +107,7 @@ function atRiskTrips(engine: Engine, insights: TripInsights, day: ServiceDay, no
   return out.sort((a, b) => Number(Boolean(b.near)) - Number(Boolean(a.near)) || a.depS - b.depS);
 }
 
-export function disruptions(engine: Engine, predictor: VehiclePredictor, day: ServiceDay, nearStopIds: string[], insights?: TripInsights) {
+export function disruptions(engine: Engine, predictor: VehiclePredictor, fleet: FleetBoard, day: ServiceDay, nearStopIds: string[], insights?: TripInsights) {
   const feed = day.feed;
   const now = nowUnix();
   const midnight = localMidnightUnix(engine.today);
@@ -152,43 +116,8 @@ export function disruptions(engine: Engine, predictor: VehiclePredictor, day: Se
 
   const kinds = new Map<string, DisruptionKind>();
   for (const id of engine.cancelled.ids) if (feed.trips.has(id)) kinds.set(id, "cancelled");
-  const live = liveMissingRaw(engine, day, now).filter((m) => !kinds.has(m.tripId));
-  const unseen: string[] = [];
-
-  // Korábban ma: nem láttuk elindulni, pedig a vonal szomszédos meneteit igen.
-  const ran = new Set<string>();
-  const startsByRoute = new Map<string, number[]>();
-  for (const run of engine.todayRuns.values()) {
-    if (run.status === "aborted") continue;
-    const shape = feed.trips.get(run.tripId)?.shapeId ?? "";
-    ran.add(`${shape}|${Math.round(run.schedStartS / SAME_PATTERN_S)}`);
-    startsByRoute.set(run.routeShort, [...(startsByRoute.get(run.routeShort) ?? []), run.schedStartS]);
-  }
-  const ranLike = (shape: string, depS: number) => {
-    const b = Math.round(depS / SAME_PATTERN_S);
-    return ran.has(`${shape}|${b}`) || ran.has(`${shape}|${b - 1}`) || ran.has(`${shape}|${b + 1}`);
-  };
-  if (engine.poll.lastOkAt) {
-    for (const t of feed.trips.values()) {
-      if (!isMvkId(t.id) || kinds.has(t.id) || !day.services.has(t.serviceId) || engine.todayRuns.has(t.id) || isOnDemandTrip(t.headsign)) continue;
-      const st = feed.tripStops.get(t.id);
-      if (!st?.length) continue;
-      const dep = st[0].dep;
-      if (nowS - dep <= MISSING.MAX_LATE_S || dep < 3 * 3600) continue; // az élő ablakot a missing viszi
-      if (ranLike(t.shapeId, dep)) continue;
-      const route = feed.routes.get(t.routeId)?.short ?? t.routeId;
-      // Előtte ÉS utána is láttunk menetet a vonalon: a követés működött, a hiány valódi
-      // (a hajnali első menetek, vagy egy kieső adatszakasz így nem riaszt).
-      const starts = startsByRoute.get(route) ?? [];
-      const before = starts.some((s) => s < dep && dep - s <= MISSING.NEIGHBOUR_WINDOW_S);
-      const after = starts.some((s) => s > dep && s - dep <= MISSING.NEIGHBOUR_WINDOW_S);
-      if (before && after) unseen.push(t.id);
-    }
-  }
-  // Együtt szűrjük: egy később igazolt néma menet a korábbi néma menetét is igazolja.
-  const quiet = quietTripIds([...live.map((m) => m.tripId), ...unseen], scheduledLegs(day), seenToday(engine));
-  for (const m of live) if (!quiet.has(m.tripId)) kinds.set(m.tripId, "missing");
-  for (const id of unseen) if (!quiet.has(id)) kinds.set(id, "unseen");
+  const stalls = new Map(liveBreakdowns(fleet, day, now).map((b) => [b.tripId, b]));
+  for (const id of stalls.keys()) if (!kinds.has(id)) kinds.set(id, "breakdown");
 
   // Pótló indulás: ugyanazon a vonalon, irányban, ugyanabból a megállóból a következő, ami nem esik ki.
   const departures = new Map<string, { tripId: string; dep: number }[]>();
@@ -231,16 +160,17 @@ export function disruptions(engine: Engine, predictor: VehiclePredictor, day: Se
       to: feed.stops.get(st[st.length - 1].stopId)?.name ?? st[st.length - 1].stopId,
       replacement: repl ? { tripId: repl.tripId, depTime: secToHm(repl.dep), gapMin: Math.round((repl.dep - dep) / 60) } : null,
       near: hit ? { stopId: hit.stopId, name: feed.stops.get(hit.stopId)?.name ?? hit.stopId, time: secToHm(hit.dep), timeS: hit.dep } : null,
-      upcoming: atS > nowS,
+      upcoming: atS > nowS || (kind === "breakdown" && Boolean(stalls.get(tripId)?.ongoing)),
       plannedVehicle: plan?.byTrip.get(tripId)?.vehicle ?? null,
+      ...(kind === "breakdown" && stalls.get(tripId) ? { stall: stallOf(stalls.get(tripId)!) } : null),
     });
   }
   trips.sort((a, b) => a.depS - b.depS);
 
-  const byHour = new Map<number, { h: number; cancelled: number; missing: number; unseen: number }>();
+  const byHour = new Map<number, { h: number; cancelled: number; breakdown: number }>();
   for (const t of trips) {
     const h = Math.floor(t.depS / 3600);
-    const row = byHour.get(h) ?? { h, cancelled: 0, missing: 0, unseen: 0 };
+    const row = byHour.get(h) ?? { h, cancelled: 0, breakdown: 0 };
     row[t.kind]++;
     byHour.set(h, row);
   }
@@ -249,10 +179,12 @@ export function disruptions(engine: Engine, predictor: VehiclePredictor, day: Se
     date: engine.today,
     nowS,
     stale: engine.cancelled.stale,
-    counts: { cancelled: count("cancelled"), missing: count("missing"), unseen: count("unseen"), routes: new Set(trips.map((t) => t.route)).size },
+    counts: { cancelled: count("cancelled"), breakdown: count("breakdown"), routes: new Set(trips.map((t) => t.route)).size },
     nearStops: [...near].map((id) => ({ id, name: feed.stops.get(id)?.name ?? id })),
     byHour: [...byHour.values()].sort((a, b) => a.h - b.h),
     trips,
     atRisk: insights && engine.poll.lastOkAt ? atRiskTrips(engine, insights, day, nowS, now, new Set(kinds.keys()), near) : [],
   };
 }
+
+const stallOf = (b: ReturnType<typeof liveBreakdowns>[number]) => ({ vehicleId: b.vehicleId, at: b.at, minutes: b.minutes, delayMin: b.delayMin, ongoing: b.ongoing });

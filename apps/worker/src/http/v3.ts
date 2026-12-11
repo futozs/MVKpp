@@ -5,7 +5,7 @@ import { sql } from "@mvk/db";
 import { HttpError, sendJson, type Router } from "./router.ts";
 import type { Ctx } from "./compat.ts";
 import { plan, segmentEstimate } from "../planner.ts";
-import { disruptions, liveMissing } from "../disruptions.ts";
+import { disruptions, liveBreakdowns } from "../disruptions.ts";
 import { cityHeat, clampHeatQuery, routeHeat } from "../heat.ts";
 import { boardAt, findBreakdowns, fleetDay, fleetRecords, type RecordPeriod } from "../fleetHistory.ts";
 import { latestReport } from "../ml/store.ts";
@@ -145,19 +145,17 @@ export function registerV3(r: Router, ctx: Ctx) {
     sendJson(req, res, 200, data);
   });
 
-  /** Élő zavarok a fejléc-jelvényhez: hivatalos törlések + most valószínűleg kimaradó menetek. */
+  /** Élő zavarok: a hivatalos törlések és a most lerobbant járművek (van jelük, 10+ perce állnak). */
   r.get("/engine/incidents/live", (req, res) => {
     const day = feeds.cachedDay(engine.today);
     const cancelled = [...engine.cancelled.ids];
-    const missing = day
-      ? liveMissing(engine, day, nowUnix()).map((m) => ({ tripId: m.tripId, route: m.route, time: secToHm(m.depS), headsign: m.headsign, lateMin: m.lateMin }))
-      : [];
-    sendJson(req, res, 200, { date: engine.today, cancelled: cancelled.length, cancelledTripIds: cancelled, missing, count: cancelled.length + missing.length });
+    const breakdowns = day ? liveBreakdowns(ctx.fleet, day, nowUnix()).filter((b) => b.ongoing) : [];
+    sendJson(req, res, 200, { date: engine.today, cancelled: cancelled.length, cancelledTripIds: cancelled, breakdowns, count: cancelled.length + breakdowns.length });
   });
 
   /**
-   * A mai zavarok összesítve (Menetrend → Mai zavarok): törölt, most kimaradó és
-   * korábban el nem indult menetek, pótló indulással. ?near=SP1,SP2  a kliens
+   * A mai zavarok összesítve (Menetrend → Mai zavarok): törölt és lerobbant
+   * menetek, pótló indulással. ?near=SP1,SP2  a kliens
    * közelében lévő megállók: az ott megálló menetek ott mikor jöttek volna.
    */
   r.get("/engine/disruptions", (req, res) => {
@@ -168,7 +166,7 @@ export function registerV3(r: Router, ctx: Ctx) {
       .map((x) => x.trim())
       .filter((x) => /^[\w:.-]{1,32}$/.test(x))
       .slice(0, 8);
-    sendJson(req, res, 200, disruptions(engine, predictor, day, near, ctx.insights), { "cache-control": "no-store" });
+    sendJson(req, res, 200, disruptions(engine, predictor, ctx.fleet, day, near, ctx.insights), { "cache-control": "no-store" });
   });
 
   /**

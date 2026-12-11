@@ -41,6 +41,10 @@ const LIVE_PING_S = 180;
 const STALL_SIGNAL_S = 90;
 /** ennél kisebb körzetben araszolva is áll: a sorban álló villamos 10–20 métereket lép (m) */
 const STILL_RADIUS_M = 120;
+/** lerobbant: van jele, és menet közben legalább ennyi ideje áll vagy araszol (mp) */
+export const BREAKDOWN_S = 10 * 60;
+/** és közben ennyit késett: aki csak a menetrendre várt, nem robbant le (mp) */
+export const BREAKDOWN_DELAY_S = 5 * 60;
 /** a mozgás-előzmény ennyi ideig marad meg (mp) */
 const TRACK_S = 20 * 60;
 /** a pótlóbusz-menet ennyivel a menetrendi ideje előtt / után is „tervezett” (mp) */
@@ -48,6 +52,8 @@ const PLAN_SLACK_S = 15 * 60;
 /** ennyi késés vagy sietés alatt a jármű „időben” van (mp) */
 const ON_TIME_S = 60;
 const CACHE_S = 10;
+
+type Breakdown = { vehicleId: string; tripId: string; stallS: number; lastStopIdx: number; delayS: number };
 
 type TramPlan = { iso: string; tram: [number, number][]; replacement: [number, number][]; lines: TramLineDef[] };
 
@@ -84,6 +90,8 @@ export class FleetBoard {
   /** jármű → a menete mentén az utóbbi percek helyzetei (idő, méter) */
   private track = new Map<string, { tripId: string; samples: [number, number][] }>();
   private cache: { at: number; value: BoardSnapshot } | null = null;
+  /** a nap lerobbanásai menetenként, a legutóbbi állapotukkal (at: mikor láttuk utoljára állni) */
+  private broke = { day: "", byTrip: new Map<string, Breakdown & { at: number }>() };
 
   constructor(engine: Engine, traffic: TrafficMonitor) {
     this.engine = engine;
@@ -124,6 +132,14 @@ export class FleetBoard {
       while (cur.samples.length && now - cur.samples[0][0] > TRACK_S) cur.samples.shift();
       this.track.set(run.vehicleId, cur);
     }
+    if (this.broke.day !== this.engine.today) this.broke = { day: this.engine.today, byTrip: new Map() };
+    for (const b of this.breakdowns(now)) this.broke.byTrip.set(b.tripId, { ...b, at: now });
+  }
+
+  /** A mai lerobbanások; `ongoing`: most is áll. */
+  breakdownsToday(now = nowUnix()): (Breakdown & { ongoing: boolean })[] {
+    if (this.broke.day !== this.engine.today) return [];
+    return [...this.broke.byTrip.values()].map(({ at, ...b }) => ({ ...b, ongoing: now - at <= STALL_SIGNAL_S }));
   }
 
   /** mióta van a jármű egy kis körzeten belül (mp); az araszolás is állásnak számít */
@@ -134,6 +150,19 @@ export class FleetBoard {
     let since = t.samples[t.samples.length - 1][0];
     for (let i = t.samples.length - 1; i >= 0 && Math.abs(t.samples[i][1] - here) <= STILL_RADIUS_M; i--) since = t.samples[i][0];
     return now - since >= 60 ? now - since : null;
+  }
+
+  /** A most lerobbant járművek: van jelük, elindultak és még nem értek be, 10+ perce állnak, és késnek. */
+  breakdowns(now = nowUnix()): Breakdown[] {
+    const out: Breakdown[] = [];
+    for (const run of this.engine.todayRuns.values()) {
+      if (run.status !== "running" || !isMvkId(run.vehicleId) || run.lastStopIdx == null || run.lastStopIdx >= run.stopsTotal - 1) continue;
+      const stallS = this.stallOf(run.vehicleId, run.tripId, now);
+      const delayS = this.engine.matcher.liveDelay(run.tripId, now) ?? run.lastDelayS;
+      if (stallS == null || stallS < BREAKDOWN_S || delayS == null || delayS < BREAKDOWN_DELAY_S) continue;
+      out.push({ vehicleId: run.vehicleId, tripId: run.tripId, stallS, lastStopIdx: run.lastStopIdx, delayS });
+    }
+    return out.sort((a, b) => b.stallS - a.stallS);
   }
 
   snapshot(now = nowUnix()): BoardSnapshot {

@@ -29,7 +29,7 @@ A nyitóképernyő: minden kint lévő jármű a térképen, élőben, a vonal s
 
 ### Folyamatos, sosem visszaugró mozgás
 
-A járművek nem ugrálnak GPS-jelről GPS-jelre, hanem folyamatosan haladnak az útvonalukon. Két jel között egy, a valós menetekből tanított modell becsli, hol jár a busz. A jelző **soha nem ugrik vissza**. Ha a becslés előreszaladna, például egy megállóban vagy egy piros lámpánál, a jelző lassít és megvárja a valódi buszt. Az egyenes szakaszokon a jelző és a busz együtt fordul ki a sarkon.
+A járművek nem ugrálnak GPS-jelről GPS-jelre, hanem folyamatosan haladnak az útvonalukon. Két jel között egy, a valós menetekből tanított modell becsli, hol jár a busz. A jelző **soha nem ugrik vissza**. Ha a becslés előreszaladna, például egy megállóban vagy egy piros lámpánál, a jelző lassít és megvárja a valódi buszt. Az egyenes szakaszokon a jelző és a busz együtt fordul ki a sarkon. Becsült helyzettel egy busz sem előzi meg az előtte haladót ugyanazon a vonalon; előzés csak valós jelből látszik, vagy ha egy rövidebb útvonalú busz keresztezi a másikat.
 
 ### Jármű kiválasztása és követése
 
@@ -55,7 +55,7 @@ A térkép saját szerverről jön: vektoros csempék (OpenStreetMap-adat, Proto
 | Alaptérkép | Réteg |
 |---|---|
 | Halvány · Utcatérkép · Sötét (az app színeihez hangolva) · Műhold · Domborzat (szintvonalak, csúcsok, árnyékolt hegyek) | **Forgalom (dugók)**: a most torlódott szakaszok, félpercenként frissítve, a buszok tényleges menetidejéből. A szakaszra koppintva látszik, mennyire lassú, és miből tudjuk. |
-| | **Megállók**, vagy **csak a figyelt megállók** |
+| | **Megállók**: mind, csak a **népszerűek** (legalább 10 vonal vagy napi 400 indulás egy megállónévnél), vagy csak a **figyeltek** |
 | | **Járatok nyomvonala** a kiválasztott vonalakra |
 | | **Rendszám** felirat a járműveken |
 | | **Többi busz követéskor**: utazás közben halványan a többi jármű is látszik |
@@ -63,6 +63,7 @@ A térkép saját szerverről jön: vektoros csempék (OpenStreetMap-adat, Proto
 ### Keresés és szűrés
 
 - **Keresés** megállóra (az MVK-megálló a táblán látható kódjával), MVK-buszra a rendszám számjegyeire, Volán-buszra a teljes rendszámra, vonatra a vonatszámra.
+- Szűrés nélkül a térkép sarkában látszik, hány jármű van most úton.
 - **Szűrők**: vonal, kiemelt rendszámok (legfeljebb 12), járműtípus (busz, villamos, Volán, vonat), Volán-üzem, vasúti kategória, késés (pontos / 5+ perc késés), mozgás (mozgó / álló), távolság tőled (500 m / 1,5 km / 5 km). A panel alján a szűrésnek megfelelő járművek listája.
 
 ### Idővonal: bármelyik múltbeli nap visszajátszása
@@ -75,8 +76,9 @@ A térkép sarkában lévő gombbal megnyílnak az MVK hírei: terelések, menet
 
 ### A fejlécben
 
-- **Élő állapot**: kapcsolódva vagy, és milyen friss a legutóbbi járműadat. Ha az adat elavul, a fejléc jelzi.
+- **MVK menü**: Flotta, Parkoló, Statisztika.
 - **Időjárás** Miskolcon: hőmérséklet, égkép, hőérzet és szél.
+- Az élő állapot (kapcsolódás, az adat frissessége) a Beállításokban látszik; ha az adat elavul, a fejléc jelzi. Ugyanott egy kapcsolóval minden értesítés-csengő elrejthető.
 
 ---
 
@@ -162,7 +164,7 @@ A Beállításokban a figyelő minden funkciója külön kapcsolható, és a vá
 - **A menet tényleges futása**: egy menetre koppintva megállónként látszik a menetrendi és a ténylegesen mért idő, és hogy hol mennyit késett. Ma élőben, múltbeli napon a naplóból. Ha a jármű a végállomás előtt elnémult, a beérkezés becsült, és ezt jelzi is.
 - **Kihúzott menetek** megjelölve: „Az MVK kihúzta ezt a menetet, ezen a napon nem közlekedett.”
 - **Egy menet figyelése**: egyszeri értesítés egy kiválasztott menetre, ennyi perccel az indulása előtt, csak arra a napra.
-- **Mai zavarok**: egy helyen a nap összes kiesése. Benne vannak a hivatalos MVK-törlések, a valószínűleg kimaradó menetek, és a hamarosan induló menetek, amelyeknek a busza még az előző menetén késik, ezért késve indulhatnak. A közeledben lévők elöl, a kieső menetek óránként is.
+- **Mai zavarok**: egy helyen a nap zavarai: a hivatalos MVK-törlések, a **lerobbant** buszok (van jelük, menet közben legalább 10 perce egy helyben állnak vagy araszolnak, és késnek; a még állók elöl), és a hamarosan induló menetek, amelyeknek a busza még az előző menetén késik. A jel nélküli busz nem zavar: közlekedik, csak nem küld adatot. A közeledben lévők elöl, óránkénti bontással.
 
 ---
 
@@ -206,13 +208,14 @@ Utazásnapló, amely nagyrészt magától vezeti magát.
 - A térkép a buszt követi, a többi jármű halványan látszik.
 - Minden további megállóra élő késés, várható és legkésőbbi érkezés.
 - A busz jelzője a **telefonod GPS-ét** követi, így pontosabb, mint a busz saját jelzése.
-- Látod, ha dugó van előtted, és mennyit hoz.
+- Látod, ha dugó van előtted, és mennyit hoz. Lassító csak az a szakasz, ahol a busz a menetrendben engedettnél tovább áll.
+- **Átszállás**: kiválasztod a megállót (a figyeltek elöl), és látod, mi indul onnan: vonal, idő, az elérés esélye és az átszállásra jutó percek. A választott menetet az app figyeli, és az új utat az előzőhöz köti.
 - A kijelölt leszállóhelynél az utazás **magától lezárul**  akkor is, ha a telefon a zsebedben van, és csak később nyitod meg.
-- **Leszálltam** / **Korábban**: ha előbb szálltál le, a már elhagyott megállók közül választhatsz. Ha a telefon percek óta messze van a busztól, az app csak megkérdezi, leszálltál-e  magától nem zárja le.
+- **Leszálltam**: ha előbb szálltál le, a már elhagyott megállók közül választhatsz. Ha a telefon percek óta messze van a busztól, az app csak megkérdezi, leszálltál-e  magától nem zárja le.
 
 ### Ha bezárod az appot
 
-A webapp a háttérben nem tud követni, ezért amikor újra megnyitod, a menet adataiból zárja le az utat a választott megállónál (körbeutazásnál a következő menet megadott megállójánál), a busz tényleges idejével és késésével.
+Az utazás felszálláskor rögtön a fiókba kerül, és a szerver percenként lezárja, ami véget ért: a menet adataiból, a választott megállónál (körbeutazásnál a következő menet megadott megállójánál), a busz tényleges idejével és késésével. Leszállóhely nélkül a busz utolsó mért megállójánál zárul. Így nem marad „Úton” akkor sem, ha az appot be sem nyitod újra.
 
 ### Körbeutazás
 
@@ -228,12 +231,11 @@ Hurok-végállomásokon a busz megfordul és ugyanaz a jármű viszi tovább a k
 
 ### Összesítés
 
-A Figyelő **Utaim** fülén:
+A Figyelő **Utazásaim** fülén elöl az utak listája: minden utazásnál a késés (és ha az út közben nőtt, mennyivel), a körbeutazások és az átszállással összekötött utak egy sorban. A **Statisztikák** gomb mögött:
 
-- **Késés miatt a buszon, pluszban**: életed során mennyivel ültél tovább a buszon a menetrendnél (az utak végén mennyivel nagyobb volt a késés, mint felszálláskor), és mennyit vártál a megállóban a késő buszra.
+- Mennyi időt vett el a késés: a buszon ülve és a megállóban várva.
 - Utazások, megtett km, utazási idő, pontosság (±1 percen belül jött-e a busz), begyűjtött rendszámok és **megállók**.
-- Hol szállsz fel és le a legtöbbször, leggyakoribb útjaid, mikor utazol (óra és nap szerint), kedvenc vonalaid átlagos késéssel, rekordjaid.
-- Minden utazásnál látszik a késés (és ha az út közben nőtt, mennyivel); körbeutazások egy sorban.
+- Mikor utazol (óra és nap szerint), kedvenc vonalaid átlagos késéssel, rekordjaid.
 
 Az utazások a telefonon gyűlnek, bejelentkezve a felhőbe is mentődnek.
 
@@ -265,7 +267,7 @@ Minden busz minden megállójáról gyűjtött mérésekből, hónapokra visszam
 | **Megállók** | átlagos késés, menetrendtartás, átlagos állásidő, legforgalmasabb óra; óránkénti érkezések, késés és pontosság; kedvenc megállók csillaggal |
 | **Járművek** | egy jármű bármelyik napja: megtett út, üzemidő, csúcssebesség, átlagos késés, a napi nyomvonal térképen, a nap menetei idővonalon és részletesen, milyen vonalakon jár, üzemzavar-előélet; léptetés a közlekedési napjai között |
 | **Hőtérkép** | **Vonal**: a vonal megállói × a nap órái. „Késés” módban mennyit késik ott a busz, „Hol szedi fel” módban mennyit nőtt a késés az előző megállóhoz képest, vagyis melyik szakasz a bűnös. **Város**: a teljes hálózat összes megállóköze a térképen, a vonalvastagság a forgalomhoz igazodik, a nap óráról órára lejátszható. |
-| **Üzemzavarok** | két, élesen elválasztott forrás: a **hivatalos** MVK-törlések és az **észlelt** zavarok (menet közben 30+ percre elnémult jármű, nem ismert térerő-hiányos szakaszon), bizonyítékkal és megbízhatósággal; mellette élőben a most valószínűleg kimaradó menetek |
+| **Üzemzavarok** | két, élesen elválasztott forrás: a **hivatalos** MVK-törlések és az **észlelt** lerobbanások (van jele, menet közben, nem a végállomáson 10+ percig áll, és utána késik), bizonyítékkal és megbízhatósággal |
 | **Vasút és Volán** | pontosság a megyében: megállónkénti érkezések, vonatonként a végállomáson mért késés, a MÁV által közölt késésokok, vágány- és kocsiállás-változások |
 
 ### Az előrejelzések elszámoltatása
@@ -356,7 +358,7 @@ A késés- és a mozgásbecslés saját gradient boosting modellekkel készül. 
 
 - Minden letöltött menetrendet ellenőriz. Ha az MVK üres vagy csonka menetrendet ad ki, a régi marad érvényben. Ha egy napra nincs menetrend, a legutóbbi jó menetrend leghasonlóbb naptípusú napját használja.
 - Ha az MVK élő adata kiesik, a járművek a MÁV+ forrásából jönnek tovább, és a helyreállás után visszavált.
-- Üzemzavar csak lezárt napra és bizonyítékkal kerül a statisztikába; az ismert térerő-hiányos szakaszokon elnémuló buszokat kiszűri.
+- Üzemzavar csak lezárt napra és bizonyítékkal kerül a statisztikába. A jel hiánya sosem zavar: lerobbanás csak az, amit a busz saját GPS-pontjai mutatnak.
 
 ---
 

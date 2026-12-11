@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Ban, CircleAlert, EyeOff, MapPin } from "lucide-react";
+import { ArrowRight, Ban, CircleAlert, MapPin } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { RouteTile } from "@/components/transit/RouteTile";
 import { HereChip } from "@/components/transit/HereChip";
@@ -11,7 +11,7 @@ import type { ArrivalItem, Stop } from "@/types";
 import { StartRiskLine } from "@/components/transit/TripInsights";
 import { displayVehicleId } from "@/lib/modes";
 
-export type DisruptionKind = "cancelled" | "missing" | "unseen";
+export type DisruptionKind = "cancelled" | "breakdown";
 
 export interface DisruptionTrip {
   tripId: string;
@@ -31,7 +31,11 @@ export interface DisruptionTrip {
   near: { stopId: string; name: string; time: string; timeS: number } | null;
   upcoming: boolean;
   plannedVehicle: string | null;
+  stall?: { vehicleId: string; at: string; minutes: number; delayMin: number; ongoing: boolean };
 }
+
+/** a menetrendben megnyitandó menet */
+export type PickedTrip = Pick<DisruptionTrip, "tripId" | "routeId" | "dir">;
 
 interface Disruptions {
   date: string;
@@ -39,7 +43,7 @@ interface Disruptions {
   stale: boolean;
   counts: Record<DisruptionKind, number> & { routes: number };
   nearStops: { id: string; name: string }[];
-  byHour: { h: number; cancelled: number; missing: number; unseen: number }[];
+  byHour: { h: number; cancelled: number; breakdown: number }[];
   trips: DisruptionTrip[];
   /** hamarosan induló menetek, amelyeknek a busza még az előző menetén késik */
   atRisk?: AtRiskTrip[];
@@ -54,16 +58,10 @@ const NEAR_MAX = 6;
 
 const KIND: Record<DisruptionKind, { label: string; short: string; hint: string; icon: typeof Ban; tone: string; bar: string }> = {
   cancelled: { label: "Az MVK törölte", short: "Törölve", hint: "hivatalos MVK-adat", icon: Ban, tone: "text-destructive", bar: "bg-destructive" },
-  missing: { label: "Most kimarad", short: "Kimarad", hint: "15–90 perce esedékes, egyetlen busz sem vitte", icon: CircleAlert, tone: "text-late", bar: "bg-late" },
-  unseen: { label: "Nem láttuk elindulni", short: "Nem indult", hint: "nincs kihúzva, de nem közlekedett", icon: EyeOff, tone: "text-muted-foreground", bar: "bg-muted-foreground/60" },
+  breakdown: { label: "Lerobbant", short: "Lerobbant", hint: "van jele, de menet közben 10+ perce áll", icon: CircleAlert, tone: "text-late", bar: "bg-late" },
 };
 
-const FILTERS = [
-  { id: "all", label: "Mind" },
-  { id: "cancelled", label: "Törölve" },
-  { id: "missing", label: "Kimarad" },
-  { id: "unseen", label: "Nem indult" },
-] as const;
+const KINDS = ["cancelled", "breakdown"] as const;
 
 /** A közelben (≤300 m) lévő megállók, a legközelebbi elöl. */
 function useNearStopIds(stops: Stop[]): string[] {
@@ -113,9 +111,8 @@ function useDisruptions(open: boolean, near: string[]) {
 }
 
 /**
- * Mai zavarok: a nap minden kieső menete egy helyen  hivatalos törlések, most
- * kimaradók és a korábban el nem indultak, pótló indulással. Ha tudjuk, hol
- * állsz, az ott megálló menetek kerülnek előre.
+ * Mai zavarok egy helyen: hivatalos törlések és lerobbant buszok, pótló
+ * indulással. Ha tudjuk, hol állsz, az ott megálló menetek kerülnek előre.
  */
 export function DisruptionsDialog({
   open,
@@ -126,21 +123,22 @@ export function DisruptionsDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   stops: Stop[];
-  onPickTrip: (t: DisruptionTrip) => void;
+  onPickTrip: (t: PickedTrip) => void;
 }) {
   const near = useNearStopIds(stops);
   const { data, error } = useDisruptions(open, near);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
+  const [filter, setFilter] = useState<DisruptionKind | "all">("all");
   const [route, setRoute] = useState<string | null>(null);
 
   const view = useMemo(() => {
     const trips = (data?.trips ?? []).filter((t) => (filter === "all" || t.kind === filter) && (!route || t.route === route));
     const here = trips.filter((t) => t.near).sort((a, b) => Number(b.upcoming) - Number(a.upcoming) || a.near!.timeS - b.near!.timeS);
-    const ahead = trips.filter((t) => t.upcoming && !t.near);
+    const stuck = trips.filter((t) => t.stall?.ongoing && !t.near);
+    const ahead = trips.filter((t) => t.upcoming && !t.near && !t.stall?.ongoing);
     const past = trips.filter((t) => !t.upcoming && !t.near).reverse();
-    return { here, ahead, past };
+    return { here, stuck, ahead, past };
   }, [data, filter, route]);
-  // a „késve indulhat” lista csak a teljes nézetben (a fajtaszűrő a kieső menetekre vonatkozik)
+  // a „késve indulhat” lista csak a teljes nézetben (a fajtaszűrő a zavarokra vonatkozik)
   const atRisk = useMemo(() => (filter === "all" ? (data?.atRisk ?? []).filter((t) => !route || t.route === route) : []), [data, filter, route]);
 
   const routes = useMemo(() => {
@@ -154,24 +152,24 @@ export function DisruptionsDialog({
   }, [data]);
 
   const nearName = data?.nearStops[0]?.name ?? null;
-  const total = data ? data.counts.cancelled + data.counts.missing + data.counts.unseen : 0;
+  const total = data ? data.counts.cancelled + data.counts.breakdown : 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <header className="shrink-0 border-b border-border px-4 pb-3 pt-4 sm:px-5">
           <DialogTitle className="flex items-center gap-2 text-base font-bold">
-            <span className={cn("h-2 w-2 rounded-full", data?.counts.missing ? "bg-late motion-safe:animate-live-pulse" : "bg-ontime")} />
+            <span className={cn("h-2 w-2 rounded-full", data?.counts.breakdown ? "bg-late motion-safe:animate-live-pulse" : "bg-ontime")} />
             Mai zavarok
           </DialogTitle>
           <DialogDescription className="mt-1 text-[12px]">
-            {data ? `${total} kieső menet ma, ${data.counts.routes} vonalon. Koppints egy menetre, és megnyitom a menetrendben.` : "Betöltés…"}
+            {data ? `${total} zavar ma, ${data.counts.routes} vonalon. Koppints egy menetre, és megnyitom a menetrendben.` : "Betöltés…"}
             {data?.stale ? " Az MVK törlési listája most nem frissül  a legutóbbi ismert állapot látszik." : null}
           </DialogDescription>
 
           {data ? (
-            <dl className="mt-3 grid grid-cols-3 gap-2">
-              {(["cancelled", "missing", "unseen"] as const).map((k) => {
+            <dl className="mt-3 grid grid-cols-2 gap-2">
+              {KINDS.map((k) => {
                 const Icon = KIND[k].icon;
                 const on = filter === k;
                 return (
@@ -245,24 +243,32 @@ export function DisruptionsDialog({
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-[12px] text-muted-foreground">Ma egyetlen itt megálló menet sem esett ki  ha nem jön a busz, az késés, nem kimaradás.</p>
+                <p className="mt-1 text-[12px] text-muted-foreground">Ma egyetlen itt megálló menet sem esett ki  ha nem jön a busz, az késés.</p>
               )
             ) : (
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
-                <span>Ha tudom, hol állsz, az ott megálló kieső menetek kerülnek előre.</span>
+                <span>Ha tudom, hol állsz, az ott megálló menetek kerülnek előre.</span>
                 <HereChip stops={stops} />
               </div>
             )}
           </section>
 
-          {data && !view.ahead.length && !view.past.length && !view.here.length ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">{total ? "A szűrésnek nincs találata." : "Ma eddig nem esett ki menet."}</p>
+          {data && !view.stuck.length && !view.ahead.length && !view.past.length && !view.here.length ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">{total ? "A szűrésnek nincs találata." : "Ma eddig nincs zavar."}</p>
+          ) : null}
+
+          {view.stuck.length ? (
+            <TripGroup title="Most áll" n={view.stuck.length}>
+              {view.stuck.map((t) => (
+                <TripRow key={t.tripId} t={t} onPick={onPickTrip} />
+              ))}
+            </TripGroup>
           ) : null}
 
           {atRisk.length ? (
             <TripGroup title="Késve indulhat" n={atRisk.length}>
               {atRisk.map((t) => (
-                <RiskRow key={t.tripId} t={t} onPick={() => onPickTrip({ ...t, kind: "missing", replacement: null, plannedVehicle: null })} />
+                <RiskRow key={t.tripId} t={t} onPick={() => onPickTrip(t)} />
               ))}
             </TripGroup>
           ) : null}
@@ -284,8 +290,7 @@ export function DisruptionsDialog({
 
           <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
             <span className="font-semibold text-foreground">Törölve</span>: az MVK hivatalos törlési listája.{" "}
-            <span className="font-semibold text-foreground">Kimarad</span>: 15–90 perce esedékes, egyetlen busz sem kezdte el, és késő busz sem tart felé.{" "}
-            <span className="font-semibold text-foreground">Nem indult</span>: korábban ma esedékes volt, nincs kihúzva, mégsem láttuk  miközben a vonal szomszédos meneteit igen. Nem számoljuk az „igény esetén” járatokat, a garázsból kiálló meneteket, és azt sem, amelyiket a busz adat nélkül vitt le (pontosan érkezésre feltűnt a végállomáson, a következő menetén).
+            <span className="font-semibold text-foreground">Lerobbant</span>: van jele, de menet közben legalább 10 perce egy helyben áll, és késik. A jel nélküli busz nem zavar: közlekedik, csak nem küld adatot.
           </p>
         </div>
       </DialogContent>
@@ -305,7 +310,7 @@ function TripGroup({ title, n, muted, children }: { title: string; n: number; mu
   );
 }
 
-function TripRow({ t, at, onPick }: { t: DisruptionTrip; at?: DisruptionTrip["near"]; onPick: (t: DisruptionTrip) => void }) {
+function TripRow({ t, at, onPick }: { t: DisruptionTrip; at?: DisruptionTrip["near"]; onPick: (t: PickedTrip) => void }) {
   const meta = KIND[t.kind];
   const Icon = meta.icon;
   return (
@@ -328,8 +333,13 @@ function TripRow({ t, at, onPick }: { t: DisruptionTrip; at?: DisruptionTrip["ne
             <span className="truncate">
               {at ? `itt ${at.time} · indul ${t.from} ${t.depTime}` : `${t.from} → ${t.to}, ${t.depTime}–${t.arrTime}`}
             </span>
-            {t.plannedVehicle ? <span className="font-mono">{displayVehicleId(t.plannedVehicle)} vitte volna</span> : null}
+            {t.plannedVehicle && t.kind === "cancelled" ? <span className="font-mono">{displayVehicleId(t.plannedVehicle)} vitte volna</span> : null}
           </span>
+          {t.stall ? (
+            <span className="mt-1 block truncate text-[11px] font-semibold text-late">
+              <span className="font-mono">{displayVehicleId(t.stall.vehicleId)}</span> {t.stall.ongoing ? `${t.stall.minutes} perce áll` : `${t.stall.minutes} percig állt`} · {t.stall.at} · +{t.stall.delayMin} perc
+            </span>
+          ) : null}
           {t.replacement ? (
             <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-ontime/10 px-1.5 py-0.5 text-[11px] font-semibold text-ontime">
               <ArrowRight className="h-3 w-3" aria-hidden />
@@ -365,29 +375,29 @@ function RiskRow({ t, onPick }: { t: AtRiskTrip; onPick: () => void }) {
   );
 }
 
-/** Kieső menetek óránként (a nap eleje → most → vége); a mostani óra kiemelve. */
+/** Zavarok óránként (a nap eleje → most → vége); a mostani óra kiemelve. */
 function HourStrip({ rows, nowS }: { rows: Disruptions["byHour"]; nowS: number }) {
   const from = Math.min(4, ...rows.map((r) => r.h));
   const to = Math.max(23, ...rows.map((r) => r.h));
   const byH = new Map(rows.map((r) => [r.h, r]));
-  const max = Math.max(1, ...rows.map((r) => r.cancelled + r.missing + r.unseen));
+  const max = Math.max(1, ...rows.map((r) => r.cancelled + r.breakdown));
   const nowH = Math.floor(nowS / 3600);
   const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   return (
-    <figure className="mt-3" aria-label="Kieső menetek óránként">
+    <figure className="mt-3" aria-label="Zavarok óránként">
       <div className="flex h-10 items-end gap-[2px]">
         {hours.map((h) => {
           const r = byH.get(h);
-          const n = r ? r.cancelled + r.missing + r.unseen : 0;
+          const n = r ? r.cancelled + r.breakdown : 0;
           return (
             <span
               key={h}
-              title={`${String(h % 24).padStart(2, "0")} óra: ${n} kieső menet`}
+              title={`${String(h % 24).padStart(2, "0")} óra: ${n} zavar`}
               className={cn("flex min-w-0 flex-1 flex-col-reverse overflow-hidden rounded-[2px] bg-muted/60", h === nowH && "ring-1 ring-primary")}
               style={{ height: `${Math.max(8, (100 * n) / max)}%` }}
             >
               {r
-                ? (["cancelled", "missing", "unseen"] as const).map((k) =>
+                ? KINDS.map((k) =>
                     r[k] ? <span key={k} className={KIND[k].bar} style={{ height: `${(100 * r[k]) / n}%` }} /> : null,
                   )
                 : null}
