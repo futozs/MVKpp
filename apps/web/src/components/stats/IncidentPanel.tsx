@@ -123,10 +123,10 @@ function CancellationBody({ data }: { data: CancellationsV3 }) {
 
       <ChartFrame title="Menetek" hint={`${s.total.toLocaleString("hu-HU")} törlés, legújabb elöl`}>
         <ul className="divide-y divide-border/60">
-          {data.list.slice(0, shown).map((c) => {
+          {data.list.slice(0, shown).map((c, i) => {
             const col = c.r ? s.colors.get(c.r) : undefined;
             return (
-              <li key={`${c.d}|${c.r}|${c.ts}`} className="flex items-center gap-3 py-2">
+              <li key={`${c.d}|${c.r}|${c.ts}|${i}`} className="flex items-center gap-3 py-2">
                 {c.r ? <RouteTile short={c.r} color={col?.color ?? "888888"} text={col?.text ?? "FFFFFF"} /> : <span className="h-7 w-9" />}
                 <span className="font-mono text-sm font-semibold tabular-nums">{HM.format(new Date(c.ts * 1000))}</span>
                 <span className="min-w-0 flex-1 truncate text-[13px]">{c.h ?? ""}</span>
