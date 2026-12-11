@@ -10,9 +10,9 @@ import {
 import { useWeather } from "@/hooks/useWeather";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./BrandMark";
-import { isMvkTab, MVK_TABS, NAV_TABS, TabBadge, tabBadge, type TabCounts } from "./navTabs";
+import { isMvkTab, MVK_TABS, NAV_TABS } from "./navTabs";
 import { MvkMenu } from "./MvkMenu";
-import { useNotificationsOn, useTabBadges } from "@/lib/watchPrefs";
+import { useNotificationsOn } from "@/lib/watchPrefs";
 import { SettingsMenu } from "./SettingsMenu";
 import { RefreshSweep } from "./RefreshSweep";
 import { WeatherReadout } from "./WeatherReadout";
@@ -25,7 +25,6 @@ interface HeaderProps {
   lastUpdated: Date | null;
   isRefreshing: boolean;
   onManualRefresh: () => void;
-  monitoredStopsCount: number;
   onOpenNotifications: () => void;
   onOpenAccount: () => void;
 }
@@ -34,7 +33,7 @@ const INDICATOR_SPRING = { type: "spring", stiffness: 520, damping: 42, mass: 0.
 
 /**
  * Asztali fejléc (md+). Bal: márkajel, a fő nézetek szegmentált sávja és az MVK
- * menü (Flotta, Parkoló, Statisztika). Jobb: az időjárás és a személyes vezérlők
+ * menü (Forgalom, Végállomás, Statisztika). Jobb: az időjárás és a személyes vezérlők
  * (az élő adat állapota a Beállításokban). Minden vezérlő 36 px magas.
  */
 export function Header({
@@ -44,7 +43,6 @@ export function Header({
   lastUpdated,
   isRefreshing,
   onManualRefresh,
-  monitoredStopsCount,
   onOpenNotifications,
   onOpenAccount,
 }: HeaderProps) {
@@ -60,7 +58,6 @@ export function Header({
         <DesktopNav
           activeTab={activeTab}
           setActiveTab={setActiveTab}
-          counts={{ monitoredStopsCount }}
         />
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5 pl-1 lg:gap-2">
@@ -102,12 +99,9 @@ export function Header({
 interface DesktopNavProps {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
-  counts: TabCounts;
 }
 
-function DesktopNav({ activeTab, setActiveTab, counts }: DesktopNavProps) {
-  // a számlálók a Beállításokban kikapcsolhatók
-  const showBadges = useTabBadges();
+function DesktopNav({ activeTab, setActiveTab }: DesktopNavProps) {
   const reduceMotion = useReducedMotion();
 
   return (
@@ -118,7 +112,6 @@ function DesktopNav({ activeTab, setActiveTab, counts }: DesktopNavProps) {
       <ul className={cn("flex h-9 w-max items-center gap-0.5 p-[3px]", WELL)}>
         {NAV_TABS.map((tab) => {
           const isActive = activeTab === tab.id;
-          const badge = showBadges ? tabBadge(tab.id, counts) : null;
           const hasShortLabel = tab.short !== tab.label;
           return (
             <li key={tab.id} className="h-full">
@@ -153,11 +146,6 @@ function DesktopNav({ activeTab, setActiveTab, counts }: DesktopNavProps) {
                 ) : (
                   <span className="relative">{tab.label}</span>
                 )}
-                {badge ? (
-                  <span className="relative flex">
-                    <TabBadge {...badge} isActive={isActive} placement="inline" />
-                  </span>
-                ) : null}
               </button>
             </li>
           );

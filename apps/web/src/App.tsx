@@ -33,7 +33,7 @@ import { useAppHeight } from "@/hooks/useAppHeight";
 import { useLiveIncidents } from "@/hooks/useLiveIncidents";
 import { useStorageRefresh } from "@/hooks/useStorageRefresh";
 import { realtime, useFallbackPoll, useTopic } from "@/lib/realtime";
-import { feedOfId, isMergedTwin, modesParam, useEnabledModes, useStopMerge } from "@/lib/modes";
+import { isMergedTwin, modesParam, useEnabledModes, useStopMerge } from "@/lib/modes";
 import { RegionalIntroBanner } from "@/components/layout/RegionalIntroBanner";
 import { consumeInitialLink, OPEN_LINK_EVENT, parseLink, type ParsedLink } from "@/lib/deepLink";
 
@@ -135,11 +135,6 @@ export function App() {
       return ["SP1"];
     }
   });
-  // a kikapcsolt mód megállói (pl. vasútállomás csak-MVK módban) nem számítanak a fül jelvényébe
-  const shownMonitoredCount = monitoredStopIds.filter((id) => {
-    const f = feedOfId(id);
-    return f === "mvk" || enabledModes.includes(f);
-  }).length;
 
   useEffect(() => {
     try {
@@ -182,7 +177,7 @@ export function App() {
   // Közös megállók összevonva: a térképen és a keresőben a Volán-iker nem külön pötty
   // (az MVK-oszlop tábláján ott vannak a járatai), a figyelőben pedig a régi iker-
   // bejegyzés az MVK-oszlopra kerül  különben ugyanaz a tábla kétszer látszana.
-  // a Flotta vonalszűrőjéhez az MVK vonalai (a Volán és a vasút azonosítója előtagos)
+  // a Forgalom vonalszűrőjéhez az MVK vonalai (a Volán és a vasút azonosítója előtagos)
   const mvkRoutes = useMemo(() => Object.values(routes).filter((r) => !r.id.includes(":")), [routes]);
   const stopMerge = useStopMerge();
   const mapStops = useMemo(() => (stopMerge === "off" ? stops : stops.filter((s) => !isMergedTwin(s, stopMerge))), [stops, stopMerge]);
@@ -390,7 +385,7 @@ export function App() {
     );
   }, []);
 
-  // „Élőben a térképen” (Statisztika, Parkoló): ha a jármű épp menetet visz, azt
+  // „Élőben a térképen” (Statisztika, Végállomás): ha a jármű épp menetet visz, azt
   // követjük; különben kiemelve megkeressük a térképen.
   const handleFocusVehicleOnMap = useCallback((vehicleId: string) => {
     const v = vehicleMap.current.get(vehicleId);
@@ -416,7 +411,6 @@ export function App() {
             lastUpdated={lastUpdated}
             isRefreshing={isRefreshing}
             onManualRefresh={fetchLivePositions}
-            monitoredStopsCount={shownMonitoredCount}
             onOpenNotifications={() => setNotificationsOpen(true)}
             onOpenAccount={() => setAccountOpen(true)}
           />
@@ -533,7 +527,6 @@ export function App() {
           <MobileTabBar
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            counts={{ monitoredStopsCount: shownMonitoredCount }}
           />
 
 

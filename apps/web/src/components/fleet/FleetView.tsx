@@ -115,7 +115,7 @@ export function FleetView({ routes: allRoutes, onFocusTrip }: { routes: Route[];
         <div className="space-y-2 px-3 py-4 sm:px-4">
           {failed ? (
             <p className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-              <CircleAlert className="h-4 w-4" aria-hidden /> A flotta adatai most nem érhetők el. Pár másodperc múlva újra próbálom.
+              <CircleAlert className="h-4 w-4" aria-hidden /> A forgalmi adatok most nem érhetők el. Pár másodperc múlva újra próbálom.
             </p>
           ) : (
             [0, 1, 2, 3, 4].map((i) => <div key={i} className="h-[66px] animate-pulse rounded-xl bg-muted/40" />)

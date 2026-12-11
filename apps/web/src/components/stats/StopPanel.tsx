@@ -112,9 +112,20 @@ function byHour(hours: StopHour[]) {
     }));
 }
 
+/** a Megállófigyelő megállói (App: `mvk_monitored_stops`) */
+function watchedStopIds(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem("mvk_monitored_stops") ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, MAX_FAVORITES) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function StopPanel({ stops }: { stops: Stop[] }) {
   const [search, setSearch] = useState("");
-  const [favoriteIds, setFavoriteIds] = usePreference<string[]>(FAVORITE_STOPS_KEY, []);
+  // amíg itt nem szerkesztett, a Megállófigyelő megállói a kedvencek: nem üres listáról indul
+  const [favoriteIds, setFavoriteIds] = usePreference<string[]>(FAVORITE_STOPS_KEY, watchedStopIds());
   // Megnyitáskor az első kedvenc töltődik be.
   const [stopId, setStopId] = useState<string | null>(() => favoriteIds[0] ?? null);
   const isFavorite = (id: string) => favoriteIds.includes(id);

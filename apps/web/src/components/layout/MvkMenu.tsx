@@ -7,7 +7,7 @@ import { FOCUS_RING_INSET } from "./headerStyles";
 import { MVK_TABS } from "./navTabs";
 
 /**
- * Az „MVK” gomb: a hálózat oldalai (Flotta, Parkoló, Statisztika) egy lenyílóban.
+ * Az „MVK” gomb: a hálózat oldalai (Forgalom, Végállomás, Statisztika) egy lenyílóban.
  * A gombot a hívó rajzolja (asztali fül, mobil alsó sáv); a lista közös.
  */
 export function MvkMenu({

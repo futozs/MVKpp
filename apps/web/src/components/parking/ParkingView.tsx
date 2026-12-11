@@ -61,7 +61,7 @@ export function ParkingView({ routes, onFocusVehicle }: { routes: Route[]; onFoc
       <Shell>
         <Header live={live} at={null} mode={mode} setMode={setMode} kind={kind} setKind={setKind} query={query} setQuery={setQuery} regional={canRegional ? { on: regionalOn, set: setRegional } : null} />
         <div className="rounded-2xl border border-dashed border-border px-6 py-16 text-center text-sm text-muted-foreground">
-          {error ?? "A parkoló betöltése…"}
+          {error ?? "A végállomások betöltése…"}
         </div>
       </Shell>
     );
@@ -197,7 +197,7 @@ function Header({
     <header className="space-y-3">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-extrabold leading-tight tracking-tight sm:text-[26px]">Parkoló</h1>
+          <h1 className="text-[22px] font-extrabold leading-tight tracking-tight sm:text-[26px]">Végállomás</h1>
           <p className="mt-1 flex items-center gap-2 text-[12.5px] text-muted-foreground">
             <span className={cn("h-1.5 w-1.5 rounded-full", live ? "bg-live motion-safe:animate-live-pulse" : "bg-muted-foreground/50")} />
             {live ? "élő" : "frissítés 15 mp-enként"}

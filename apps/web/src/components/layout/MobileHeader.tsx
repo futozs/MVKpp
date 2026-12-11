@@ -4,9 +4,9 @@ import type { ActiveTab } from "@/types";
 import { useWeather } from "@/hooks/useWeather";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./BrandMark";
-import { isMvkTab, MVK_TABS, NAV_TABS, TabBadge, tabBadge, type TabCounts } from "./navTabs";
+import { isMvkTab, MVK_TABS, NAV_TABS } from "./navTabs";
 import { MvkMenu } from "./MvkMenu";
-import { useNotificationsOn, useTabBadges } from "@/lib/watchPrefs";
+import { useNotificationsOn } from "@/lib/watchPrefs";
 import { RefreshSweep } from "./RefreshSweep";
 import { SettingsMenu } from "./SettingsMenu";
 import { formatTemp } from "./WeatherReadout";
@@ -83,13 +83,10 @@ export function MobileHeader({
 interface MobileTabBarProps {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
-  counts: TabCounts;
 }
 
 /** A nézetek mobilon: alsó sáv, öt egyenlő oszlop (az utolsó az MVK menü), az aktív ikon mögött egy halvány pirula. */
-export function MobileTabBar({ activeTab, setActiveTab, counts }: MobileTabBarProps) {
-  // a számlálók a Beállításokban kikapcsolhatók
-  const showBadges = useTabBadges();
+export function MobileTabBar({ activeTab, setActiveTab }: MobileTabBarProps) {
   const reduceMotion = useReducedMotion();
 
   return (
@@ -100,7 +97,6 @@ export function MobileTabBar({ activeTab, setActiveTab, counts }: MobileTabBarPr
       <ul className="relative grid grid-cols-5">
         {NAV_TABS.map((tab) => {
           const isActive = activeTab === tab.id;
-          const badge = showBadges ? tabBadge(tab.id, counts) : null;
           const Icon = tab.icon;
           return (
             <li key={tab.id} className="min-w-0">
@@ -128,7 +124,6 @@ export function MobileTabBar({ activeTab, setActiveTab, counts }: MobileTabBarPr
                   <span className="sr-only">{tab.label}</span>
                   <span className="relative flex">
                     <Icon aria-hidden className={cn("h-5 w-5", isActive && "text-primary")} strokeWidth={isActive ? 2.25 : 1.85} />
-                    {badge ? <TabBadge {...badge} isActive={false} placement="corner" /> : null}
                   </span>
                 </span>
                 <span

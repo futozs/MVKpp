@@ -1,7 +1,7 @@
 import { API_BASE } from "@/lib/apiBase";
 
 /* ---------------------------------------------------------------------------
-   Parkoló (/engine/parking, élőben a `parking` WebSocket-témán). A worker
+   Végállomás (/engine/parking, élőben a `parking` WebSocket-témán). A worker
    `computeParking` kimenete; az időbélyegek unix másodpercek, a tippek
    `startS`-e a szolgáltatási nap kezdetéhez (`midnight`) képest értendő.
    ------------------------------------------------------------------------- */
@@ -97,7 +97,7 @@ export async function fetchParking(signal?: AbortSignal): Promise<ParkingSnapsho
   const res = await fetch(`${API_BASE}/engine/parking`, { signal, cache: "no-store" });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error || `A parkoló most nem érhető el (HTTP ${res.status}).`);
+    throw new Error(body?.error || `A végállomások most nem érhetők el (HTTP ${res.status}).`);
   }
   return (await res.json()) as ParkingSnapshot;
 }
