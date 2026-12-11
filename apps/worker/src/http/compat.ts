@@ -8,6 +8,7 @@ import {
   arrivalsForStop,
   type DecodedVehicle,
   type Feed,
+  type RealtimeSnapshot,
   isMvkId,
   isPlausibleIso,
   modeOfRoute,
@@ -44,7 +45,7 @@ import type { RegionalRealtime } from "../regional/realtime.ts";
 import { archiveRange, routeIndexFor, tableFor } from "../schedule.ts";
 import { currentJwt, ingestToken, lastRenewInfo, renewToken, tokenRejectedRecently, tokenStatus } from "../token.ts";
 import { errMsg, log } from "../log.ts";
-import { HttpError, sendJson, type Req, type Router } from "./router.ts";
+import { HttpError, PreparedMemo, sendJson, sendPrepared, type Req, type Router } from "./router.ts";
 import type { ServerResponse } from "node:http";
 
 export type Ctx = {
@@ -147,10 +148,15 @@ export function registerCompat(r: Router, ctx: Ctx) {
   };
 
   // ── élő adatok ────────────────────────────────────────────────────────
+  // A pozíciók tickenként egyszer készülnek el módkombinációnként, nem kérésenként.
+  const positions = new PreparedMemo<RealtimeSnapshot>();
   r.get("/live/positions", (req, res) => {
     const s = engine.snapshot;
     if (!s.fetchedAt) throw new HttpError(502, s.rtError ?? "get-positions nem elérhető");
-    sendJson(req, res, 200, { header: s.header, vehicles: vehiclesFor(req), ...(modesOf(req).rich ? { source: s.source ?? null, regionalAt: s.regionalAt || null } : {}) }, { "cache-control": "no-store" });
+    const { modes, rich } = modesOf(req);
+    const key = `${rich ? [...modes].sort().join(",") : "v2"}|${catalogFeed()?.version ?? ""}`;
+    const p = positions.get(s, key, () => ({ header: s.header, vehicles: vehiclesFor(req), ...(rich ? { source: s.source ?? null, regionalAt: s.regionalAt || null } : {}) }));
+    sendPrepared(req, res, p, { "cache-control": "no-store" });
   });
 
   r.get("/live/updates", (req, res) => {
@@ -310,12 +316,14 @@ export function registerCompat(r: Router, ctx: Ctx) {
   });
 
   // ── GTFS ──────────────────────────────────────────────────────────────
+  // A katalógus feedenként egyszer készül el (a v2 a legfrissebb, a v3 a mai összefésült feedből).
+  const catalog = new PreparedMemo<Feed>();
   r.get("/gtfs/stops.json", (req, res) => {
     const { modes, rich } = modesOf(req);
     if (!rich) {
       const feed = feeds.latest();
       if (!feed) throw new HttpError(503, "nincs menetrend");
-      sendJson(req, res, 200, [...feed.stops.values()].map((s) => [s.id, s.code, s.name, s.lat, s.lon]), { "cache-control": "public, max-age=300" });
+      sendPrepared(req, res, catalog.get(feed, "stops:v2", () => [...feed.stops.values()].map((s) => [s.id, s.code, s.name, s.lat, s.lon])), { "cache-control": "public, max-age=300" });
       return;
     }
     // v3: [id, kód, név, lat, lon, mód, szülő-állomás, állomás-e (1/0), közös megálló]  a Volán és a vasút is.
@@ -323,26 +331,26 @@ export function registerCompat(r: Router, ctx: Ctx) {
     const feed = catalogFeed();
     if (!feed) throw new HttpError(503, "nincs menetrend");
     const modeOfStop = (id: string): TransitMode | "mvk" => (isMvkId(id) ? "mvk" : id.startsWith("1:") ? "rail" : "coach");
-    const twins = stopTwinsOf(feed);
-    const out = [...feed.stops.values()]
-      .filter((s) => stopAllowed(s.id, modes) && (s.station || (feed.stopSched.get(s.id)?.length ?? 0) > 0))
-      .map((s) => [s.id, s.code, s.name, s.lat, s.lon, modeOfStop(s.id), s.parent ?? "", s.station ? 1 : 0, twins.toMvk.get(s.id) ?? ""]);
-    sendJson(req, res, 200, out, { "cache-control": catalogCache(modes) });
+    const build = () => {
+      const twins = stopTwinsOf(feed);
+      return [...feed.stops.values()]
+        .filter((s) => stopAllowed(s.id, modes) && (s.station || (feed.stopSched.get(s.id)?.length ?? 0) > 0))
+        .map((s) => [s.id, s.code, s.name, s.lat, s.lon, modeOfStop(s.id), s.parent ?? "", s.station ? 1 : 0, twins.toMvk.get(s.id) ?? ""]);
+    };
+    sendPrepared(req, res, catalog.get(feed, `stops:${[...modes].sort().join(",")}`, build), { "cache-control": catalogCache(modes) });
   });
 
   r.get("/gtfs/routes.json", (req, res) => {
     const { modes, rich } = modesOf(req);
     const feed = rich ? catalogFeed() : feeds.latest();
     if (!feed) throw new HttpError(503, "nincs menetrend");
-    const routes = [...feed.routes.values()].filter((x) => !rich || modes.has(modeOfRoute(x.id, x.type)));
-    // v3 (?modes=): + [mód, kulcs, üzemeltető]
-    sendJson(
-      req,
-      res,
-      200,
-      routes.map((x) => (rich ? [x.id, x.short, x.long, x.type, x.color, x.text, modeOfRoute(x.id, x.type), x.key, operatorLabel(x.agencyName) ?? ""] : [x.id, x.short, x.long, x.type, x.color, x.text])),
-      { "cache-control": rich ? catalogCache(modes) : "public, max-age=300" },
-    );
+    const build = () =>
+      [...feed.routes.values()]
+        .filter((x) => !rich || modes.has(modeOfRoute(x.id, x.type)))
+        // v3 (?modes=): + [mód, kulcs, üzemeltető]
+        .map((x) => (rich ? [x.id, x.short, x.long, x.type, x.color, x.text, modeOfRoute(x.id, x.type), x.key, operatorLabel(x.agencyName) ?? ""] : [x.id, x.short, x.long, x.type, x.color, x.text]));
+    const key = `routes:${rich ? [...modes].sort().join(",") : "v2"}`;
+    sendPrepared(req, res, catalog.get(feed, key, build), { "cache-control": rich ? catalogCache(modes) : "public, max-age=300" });
   });
 
   /**

@@ -1,5 +1,6 @@
 /** Minimális HTTP-router node:http fölött (a worker API-ja kicsi, nem kell keretrendszer). */
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 
 export type Req = IncomingMessage & { path: string; query: URLSearchParams; params: Record<string, string>; body?: Buffer; ip: string };
@@ -77,6 +78,56 @@ export function sendJson(req: IncomingMessage, res: ServerResponse, status: numb
   }
   res.writeHead(status, headers);
   res.end(body);
+}
+
+/**
+ * Egyszer szerializált válasz: a sok egyidejű pollozó ugyanazt a puffert kapja,
+ * a gzip is csak egyszer fut, és az ETag-gel a változatlan válasz 304 lesz.
+ */
+export class Prepared {
+  readonly body: Buffer;
+  readonly etag: string;
+  private z: Buffer | null = null;
+  constructor(data: unknown) {
+    this.body = Buffer.from(JSON.stringify(data));
+    this.etag = `W/"${createHash("sha1").update(this.body).digest("base64url").slice(0, 22)}"`;
+  }
+  gz(): Buffer {
+    return (this.z ??= gzipSync(this.body, { level: 5 }));
+  }
+}
+
+/**
+ * Állapothoz kötött válaszok: amíg a forrás (pl. a tick snapshotja vagy a feed) ugyanaz
+ * az objektum, a kulcs válasza kész; a régi forrással együtt a válaszai is felszabadulnak.
+ */
+export class PreparedMemo<S extends object> {
+  private bySource = new WeakMap<S, Map<string, Prepared>>();
+  get(source: S, key: string, build: () => unknown): Prepared {
+    let byKey = this.bySource.get(source);
+    if (!byKey) this.bySource.set(source, (byKey = new Map()));
+    let p = byKey.get(key);
+    if (!p) byKey.set(key, (p = new Prepared(build())));
+    return p;
+  }
+}
+
+export function sendPrepared(req: IncomingMessage, res: ServerResponse, p: Prepared, extraHeaders: Record<string, string> = {}) {
+  const headers: Record<string, string> = { "content-type": "application/json; charset=utf-8", etag: p.etag, vary: "accept-encoding", ...extraHeaders };
+  const inm = req.headers["if-none-match"];
+  if (inm && inm.split(",").some((t) => t.trim() === p.etag)) {
+    res.writeHead(304, headers);
+    res.end();
+    return;
+  }
+  if (p.body.length > 1024 && /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
+    headers["content-encoding"] = "gzip";
+    res.writeHead(200, headers);
+    res.end(p.gz());
+    return;
+  }
+  res.writeHead(200, headers);
+  res.end(p.body);
 }
 
 export class HttpError extends Error {
