@@ -69,3 +69,13 @@ export function fleetTypeText(t: FleetType): string {
 export function fleetTypeTitle(t: FleetType): string | null {
   return t.model ? `${t.model}${t.year ? `, ${t.year}` : ""}` : null;
 }
+
+/** rövid típusnév a buborékba: a gyártó és a család, kódok nélkül („Neoplan Centroliner”, „BYD K9UD”) */
+export function fleetModelShort(t: FleetType): string | null {
+  if (!t.model) return null;
+  return t.model
+    .replace(/\s*\(.*?\)/g, "")
+    .split(" ")
+    .filter((w) => !/^(A\d+|N\d+|CNG|FBI)$/.test(w))
+    .join(" ");
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fleetTypeOf, fleetTypeText, fleetTypeTitle } from "../src/transit/fleetTypes.ts";
+import { fleetModelShort, fleetTypeOf, fleetTypeText, fleetTypeTitle } from "../src/transit/fleetTypes.ts";
 
 describe("járműtípus pályaszámból", () => {
   it("a 2016-os MAN-ok: 1640-ig szóló, 1641-től csuklós", () => {
@@ -39,5 +39,14 @@ describe("járműtípus pályaszámból", () => {
     expect(fleetTypeText(fleetTypeOf("1650")!)).toBe("csuklós · alacsony padló · klíma");
     expect(fleetTypeText(fleetTypeOf("2201")!)).toBe("szóló · alacsony padló · klíma · elektromos");
     expect(fleetTypeText(fleetTypeOf("620")!)).toBe("villamos · alacsony padló · klíma");
+  });
+
+  it("rövid típusnév kódok nélkül", () => {
+    expect(fleetModelShort(fleetTypeOf("27")!)).toBe("Neoplan Centroliner");
+    expect(fleetModelShort(fleetTypeOf("1652")!)).toBe("MAN Lion's City");
+    expect(fleetModelShort(fleetTypeOf("2602")!)).toBe("BYD B11U");
+    expect(fleetModelShort(fleetTypeOf("2303")!)).toBe("Iveco Feniksbus");
+    expect(fleetModelShort(fleetTypeOf("610")!)).toBe("Škoda 26T");
+    expect(fleetModelShort(fleetTypeOf("750")!)).toBe("MAN SG263");
   });
 });

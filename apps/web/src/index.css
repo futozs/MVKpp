@@ -150,10 +150,9 @@
   font-size: 12px;
 }
 .mvk-map .maplibregl-popup.mvk-popup .maplibregl-popup-close-button {
-  top: 10px;
-  right: 10px;
-  display: grid;
-  place-items: center;
+  /* a fejsor közepére: 14px belső margó + (34 − 32) / 2 */
+  top: 15px;
+  right: 14px;
   width: 32px;
   height: 32px;
   padding: 0;
@@ -171,6 +170,10 @@
 }
 .mvk-map .maplibregl-popup.mvk-popup .maplibregl-popup-close-button::before {
   content: "";
+  /* a gomb közepén: a MapLibre „×” szövege rácsban egy második sort nyitna */
+  position: absolute;
+  inset: 0;
+  margin: auto;
   width: 16px;
   height: 16px;
   background: currentColor;
@@ -241,19 +244,9 @@
   align-items: center;
   gap: 11px;
   margin-top: 12px;
-  padding: 10px 12px 10px 10px;
+  padding: 10px 12px;
   border-radius: 12px;
   background: hsl(var(--secondary));
-}
-.vp-veh-icon {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
 }
 .vp-veh-main {
   min-width: 0;
@@ -357,9 +350,6 @@
 }
 .vp-feat--ok {
   --feat: var(--ontime);
-}
-.vp-feat--info {
-  --feat: var(--early);
 }
 .vp-feat--warn {
   --feat: var(--nosignal);

@@ -5,7 +5,7 @@ import { popupIcon, type PopupIcon } from "./popupIcons";
 import { vehicleDelay } from "./filter/filterState";
 import { escapeHtml, safeHex } from "./vehicleIcon";
 import { serverNow } from "@/lib/realtime";
-import { fleetTypeOf, fleetTypeTitle, type FleetBody, type FleetType } from "@mvk/core/transit/fleetTypes";
+import { fleetModelShort, fleetTypeOf, fleetTypeTitle, type FleetBody, type FleetType } from "@mvk/core/transit/fleetTypes";
 
 /** A becsült (nem GPS) helyzet magyarázata a buborékban. */
 function estimateNote(raw: LiveVehicle): string | null {
@@ -15,19 +15,13 @@ function estimateNote(raw: LiveVehicle): string | null {
   return "menetrendből becsült helyzet";
 }
 
-type Feature = { icon: PopupIcon; label: string; tone: "ok" | "info" | "warn" | "off"; struck?: boolean };
+type Feature = { icon: PopupIcon; label: string; tone: "ok" | "warn" | "off"; struck?: boolean };
 
-const BODY_FEATURE: Record<FleetBody, Feature> = {
-  solo: { icon: "bus", label: "szóló", tone: "info" },
-  articulated: { icon: "articulated", label: "csuklós", tone: "info" },
-  midi: { icon: "bus", label: "midibusz", tone: "info" },
-  tram: { icon: "tram", label: "villamos", tone: "info" },
-};
+const BODY_TEXT: Record<FleetBody, string> = { solo: "szóló", articulated: "csuklós", midi: "midibusz", tram: "villamos" };
 
-/** A típus tulajdonságai piktogramként: karosszéria, padló, klíma, hajtás. */
+/** A típus tulajdonságai piktogramként: padló, klíma, hajtás. */
 function fleetFeatures(t: FleetType): Feature[] {
   const all: (Feature | null)[] = [
-    t.body ? BODY_FEATURE[t.body] : null,
     t.lowFloor === true
       ? { icon: "accessible", label: "alacsony padló", tone: "ok" }
       : t.lowFloor === false
@@ -43,12 +37,6 @@ function fleetFeatures(t: FleetType): Feature[] {
     t.electric && t.body !== "tram" ? { icon: "zap", label: "elektromos", tone: "ok" } : null,
   ];
   return all.filter((f) => f != null);
-}
-
-function vehicleIcon(raw: LiveVehicle, type: FleetType | null): PopupIcon {
-  if (raw.mode === "rail") return "train";
-  if (type?.body === "articulated") return "articulated";
-  return raw.mode === "tram" || type?.body === "tram" ? "tram" : "bus";
 }
 
 /** A jármű buborékja (megnyitáskor készül, így mindig a friss adatot mutatja). A 2D és a 3D térkép közös. */
@@ -79,7 +67,9 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
   const idTitle = rail ? "Vonatszám" : ghost ? "Valószínű pályaszám (forda szerint)" : "Pályaszám";
   const plate = rail || ghost ? null : regional ? displayVehicleId(raw.id, raw.plate) : raw.plate ? plateText(raw.plate) : null;
   const speed = raw.speed != null && !raw.estimated ? Math.round(raw.speed * 3.6) : null;
-  const model = type ? fleetTypeTitle(type) : null;
+  const model = type ? [fleetModelShort(type), type.body ? BODY_TEXT[type.body] : null].filter(Boolean).join(" · ") : null;
+  // a teljes típusnév és évszám csak súgóként
+  const modelTitle = type ? (fleetTypeTitle(type) ?? "") : "";
 
   const delay = vehicleDelay(raw);
   const mav = raw.delaySec != null && raw.mode !== "bus" && raw.mode !== "tram" ? " (MÁV)" : "";
@@ -98,14 +88,13 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
   const vehicleRow =
     bigId || plate || speed != null
       ? `<div class="vp-veh">
-          <span class="vp-veh-icon">${popupIcon(vehicleIcon(raw, type), 22)}</span>
           <div class="vp-veh-main">
             <div class="vp-veh-ids">
               ${ghost && bigId ? `<span class="vp-likely">valószínűleg</span>` : ""}
               ${bigId ? `<b class="vp-fleet${rail ? " vp-fleet--text" : ""}" title="${idTitle}">${bigId}</b>` : ""}
               ${plate ? `<span class="vp-plate" title="Rendszám">${escapeHtml(plate)}</span>` : ""}
             </div>
-            ${model ? `<div class="vp-model">${escapeHtml(model)}</div>` : ""}
+            ${model ? `<div class="vp-model" title="${escapeHtml(modelTitle)}">${escapeHtml(model)}</div>` : ""}
           </div>
           ${speed != null ? `<span class="vp-speed${speed > 2 ? " vp-speed--moving" : ""}">${popupIcon("gauge", 16)}<b>${speed}</b><small>km/h</small></span>` : ""}
         </div>`
