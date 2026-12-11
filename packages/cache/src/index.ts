@@ -36,13 +36,21 @@ export function decodeValue(buf: Buffer): unknown {
   return JSON.parse((buf[0] === GZIP ? gunzipSync(body) : body).toString("utf8"));
 }
 
-type Entry = { exp: number; value: Promise<unknown> };
+/**
+ * `fresh`/`staleExp` csak a stale-while-revalidate kulcsoknál: eddig friss az érték, és
+ * eddig adható még vissza lejártan (miközben a háttérben újraszámolódik).
+ */
+type Entry = { exp: number; value: Promise<unknown>; fresh?: number; staleExp?: number; settled?: boolean };
+/** a stale-while-revalidate érték a Redisben: meddig friss (ms) és maga az érték */
+type Envelope = { t: number; v: unknown };
+const SWR_PREFIX = "swr:";
 
 export type CacheStatus = {
   backend: "redis" | "memory";
   redis: string;
   memoryEntries: number;
   hits: number;
+  staleHits: number;
   redisHits: number;
   misses: number;
   errors: number;
@@ -52,7 +60,9 @@ export type CacheStatus = {
 export class TieredCache {
   private readonly l1 = new Map<string, Entry>();
   private readonly redis: Redis | null;
-  private readonly stats = { hits: 0, redisHits: 0, misses: 0, errors: 0, skippedLarge: 0 };
+  private readonly stats = { hits: 0, staleHits: 0, redisHits: 0, misses: 0, errors: 0, skippedLarge: 0 };
+  /** a háttérben épp újraszámolt stale-while-revalidate kulcsok */
+  private readonly refreshing = new Set<string>();
   private lastErrorLog = 0;
 
   constructor(url: string | null) {
@@ -85,13 +95,25 @@ export class TieredCache {
     return this.redis?.status === "ready" ? this.redis : null;
   }
 
-  /** Érték a kulcson; ha nincs (vagy lejárt), `fn` kiszámolja és `ttlS` másodpercig eltesszük. */
-  cached<T>(key: string, ttlS: number, fn: () => Promise<T>): Promise<T> {
+  /**
+   * Érték a kulcson; ha nincs (vagy lejárt), `fn` kiszámolja és `ttlS` másodpercig eltesszük.
+   * `staleS` > 0: a lejárt érték még ennyi ideig azonnal visszajön, és a háttérben számolódik
+   * újra (stale-while-revalidate)  így a drága lekérdezést sosem egy látogató várja meg.
+   */
+  cached<T>(key: string, ttlS: number, fn: () => Promise<T>, staleS = 0): Promise<T> {
     const now = Date.now();
     const hit = this.l1.get(key);
     if (hit && hit.exp > now) {
       this.stats.hits++;
       return hit.value as Promise<T>;
+    }
+    if (staleS > 0) {
+      if (hit?.settled && (hit.fresh ?? 0) <= now && (hit.staleExp ?? 0) > now) {
+        this.stats.staleHits++;
+        this.revalidate(key, ttlS, staleS, fn);
+        return hit.value as Promise<T>;
+      }
+      return this.loadSwr(key, ttlS, staleS, fn) as Promise<T>;
     }
     const l1Ttl = this.redis ? Math.min(ttlS, L1_MAX_TTL_S) : ttlS;
     const value = this.load(key, ttlS, fn);
@@ -142,6 +164,68 @@ export class TieredCache {
       if (this.l1.size > L1_MAX_ENTRIES) this.prune(now);
     }
     return out;
+  }
+
+  private l1TtlMs(ttlS: number): number {
+    return (this.redis ? Math.min(ttlS, L1_MAX_TTL_S) : ttlS) * 1000;
+  }
+
+  private loadSwr(key: string, ttlS: number, staleS: number, fn: () => Promise<unknown>): Promise<unknown> {
+    const now = Date.now();
+    const entry: Entry = { exp: now + this.l1TtlMs(ttlS), value: Promise.resolve(undefined), settled: false };
+    entry.value = (async () => {
+      const env = await this.getEnvelope(key);
+      if (env) {
+        this.stats.redisHits++;
+        entry.fresh = env.t;
+        entry.staleExp = env.t + staleS * 1000;
+        if (env.t <= Date.now()) {
+          this.stats.staleHits++;
+          this.revalidate(key, ttlS, staleS, fn);
+        }
+        return env.v;
+      }
+      this.stats.misses++;
+      const v = await fn();
+      entry.fresh = Date.now() + ttlS * 1000;
+      entry.staleExp = entry.fresh + staleS * 1000;
+      void this.setEnvelope(key, { t: entry.fresh, v }, ttlS + staleS);
+      return v;
+    })();
+    entry.value.then(
+      () => (entry.settled = true),
+      () => {
+        if (this.l1.get(key) === entry) this.l1.delete(key);
+      },
+    );
+    this.l1.set(key, entry);
+    if (this.l1.size > L1_MAX_ENTRIES) this.prune(now);
+    return entry.value;
+  }
+
+  /** Háttér-újraszámolás kulcsonként egyszerre egy; hibánál a régi érték marad, a következő kérés újrapróbál. */
+  private revalidate(key: string, ttlS: number, staleS: number, fn: () => Promise<unknown>) {
+    if (this.refreshing.has(key)) return;
+    this.refreshing.add(key);
+    fn()
+      .then((v) => {
+        const now = Date.now();
+        const fresh = now + ttlS * 1000;
+        this.l1.set(key, { exp: now + this.l1TtlMs(ttlS), value: Promise.resolve(v), fresh, staleExp: fresh + staleS * 1000, settled: true });
+        return this.setEnvelope(key, { t: fresh, v }, ttlS + staleS);
+      })
+      .catch((e: unknown) => console.warn(`[cache] háttér-újraszámolás sikertelen (${key}): ${e instanceof Error ? e.message : String(e)}`))
+      .finally(() => this.refreshing.delete(key));
+  }
+
+  private async getEnvelope(key: string): Promise<Envelope | undefined> {
+    const v = await this.get(SWR_PREFIX + key);
+    if (typeof v !== "object" || v === null || !("t" in v) || !("v" in v) || typeof v.t !== "number") return undefined;
+    return { t: v.t, v: v.v };
+  }
+
+  private setEnvelope(key: string, env: Envelope, ttlS: number): Promise<void> {
+    return this.set(SWR_PREFIX + key, env, ttlS);
   }
 
   private async load<T>(key: string, ttlS: number, fn: () => Promise<T>): Promise<T> {
@@ -214,7 +298,7 @@ export function sharedCache(): TieredCache {
   return (holder.__mvkCache ??= new TieredCache(process.env.REDIS_URL?.trim() || null));
 }
 
-export const cached = <T>(key: string, ttlS: number, fn: () => Promise<T>): Promise<T> => sharedCache().cached(key, ttlS, fn);
+export const cached = <T>(key: string, ttlS: number, fn: () => Promise<T>, staleS = 0): Promise<T> => sharedCache().cached(key, ttlS, fn, staleS);
 export const cachedDays = <R>(prefix: string, days: readonly string[], ttlS: (day: string) => number, fetch: (missing: string[]) => Promise<Map<string, R[]>>) =>
   sharedCache().cachedDays(prefix, days, ttlS, fetch);
 export const cacheStatus = (): CacheStatus => sharedCache().status();

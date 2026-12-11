@@ -71,13 +71,19 @@ export async function body<T>(req: Request): Promise<T | null> {
   }
 }
 
+/** a lejárt statisztika legfeljebb ennyi ideig jöhet még vissza, amíg a háttérben újraszámolódik (mp) */
+const STATS_STALE_MAX_S = 24 * 3600;
+
 /**
  * Gyorsítótár a drága statisztikai lekérdezésekhez: memória + (ha van
  * REDIS_URL) Redis, így több web-példány és újraindítás között is közös.
+ * Lejárat után a régi érték azonnal visszajön (legfeljebb egy TTL-nyi, de max. egy napig),
+ * és a háttérben számolódik újra: a több másodperces lekérdezést nem egy látogató várja meg.
  * Az érték JSON-ként tárolódik  csak sima adatot adjon vissza `fn`.
  */
 export function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
-  return sharedCached(`api:${key}`, ttlMs / 1000, fn);
+  const ttlS = ttlMs / 1000;
+  return sharedCached(`api:${key}`, ttlS, fn, Math.min(ttlS, STATS_STALE_MAX_S));
 }
 
 /**
