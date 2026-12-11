@@ -14,18 +14,49 @@ import { TimePanel } from "./TimePanel";
 import { RoutePicker } from "./RoutePicker";
 import { RouteSummary } from "./RouteSummary";
 import { useFleetBoard } from "./useFleetBoard";
+import { TrafficPatterns } from "./TrafficPatterns";
 
 type Panel = "list" | "network" | "time";
 
 const nowUnix = () => Math.floor(Date.now() / 1000);
 
+type View = "now" | "heat";
+
+/** Forgalom: élőben (vagy visszanézve) a rangsor, illetve a hőtérkép a lezárt napokból. */
+export function FleetView(props: { routes: Route[]; onFocusTrip?: (tripId: string, vehicleId?: string) => void }) {
+  const [view, setView] = usePreference<View>("mvk_traffic_view", "now");
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 border-b border-border px-3 py-2 sm:px-4">
+        <Segmented<View>
+          label="Forgalom nézet"
+          value={view}
+          onChange={setView}
+          options={[
+            { id: "now", label: "Most" },
+            { id: "heat", label: "Hőtérkép" },
+          ]}
+          className="sm:w-64"
+        />
+      </div>
+      {view === "now" ? (
+        <LiveTraffic {...props} />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <TrafficPatterns />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * Flotta: fent a két hálózat állapota és az idő; alatta három oszlop, mindegyik
+ * Élő forgalom: fent a két hálózat állapota és az idő; alatta három oszlop, mindegyik
  * külön görög: Hálózat (villamosvonal, busz-gerinc) · Rangsor · Idő (a nap
  * görbéje, rekordok, összeomlások). Keskenyebb kijelzőn a rangsor mellett egy
  * oszlop, telefonon fülek. Élőben, vagy visszanézve bármely pillanatra.
  */
-export function FleetView({ routes: allRoutes, onFocusTrip }: { routes: Route[]; onFocusTrip?: (tripId: string, vehicleId?: string) => void }) {
+function LiveTraffic({ routes: allRoutes, onFocusTrip }: { routes: Route[]; onFocusTrip?: (tripId: string, vehicleId?: string) => void }) {
   /** null: élő; különben a visszanézett pillanat (unix mp) */
   const [at, setAt] = useState<number | null>(null);
   const { data, failed, loading } = useFleetBoard(at);

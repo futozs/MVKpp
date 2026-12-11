@@ -5,8 +5,7 @@ import { Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { serverNow } from "@/lib/realtime";
 import { cn } from "@/lib/utils";
-import { fmtSec, heatColor, hourLabel } from "./heatScale";
-import { Legend } from "./RouteHeat";
+import { fmtSec, heatColor, hourLabel, LEGEND_STEPS } from "./heatScale";
 import { buildStyle, firstLabelLayer } from "@/components/map/gl/basemap";
 import { loadMapLibre, loadTileset } from "@/components/map/gl/engine";
 import { lookById } from "@/components/map/gl/looks";
@@ -83,6 +82,13 @@ export function CityHeat({ data }: { data: CityHeatData }) {
           minZoom: 9,
           maxZoom: 18,
           attributionControl: { compact: true },
+          // görgethető oldalon ül: a görgő lapoz, a zoomhoz Ctrl/⌘ kell (telefonon két ujj)
+          cooperativeGestures: true,
+          locale: {
+            "CooperativeGesturesHandler.WindowsHelpText": "A térkép nagyításához tartsd lenyomva a Ctrl billentyűt görgetés közben",
+            "CooperativeGesturesHandler.MacHelpText": "A térkép nagyításához tartsd lenyomva a ⌘ billentyűt görgetés közben",
+            "CooperativeGesturesHandler.MobileHelpText": "A térkép mozgatásához használd két ujjad",
+          },
           pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
           canvasContextAttributes: { antialias: false, powerPreference: "default" },
           dragRotate: false,
@@ -166,7 +172,7 @@ export function CityHeat({ data }: { data: CityHeatData }) {
       if (ex == null) return;
       features.push({
         type: "Feature",
-        properties: { i, ex, color: heatColor("loss", ex), w: weightOf(seg.n[idx], data.days) },
+        properties: { i, ex, color: heatColor(ex), w: weightOf(seg.n[idx], data.days) },
         geometry: { type: "LineString", coordinates: seg.path.map(([lat, lon]) => [lon, lat]) },
       });
     });
@@ -246,7 +252,7 @@ export function CityHeat({ data }: { data: CityHeatData }) {
         <p className="text-[12px] text-muted-foreground">
           {stats.count} szakaszon van mérés · <span className={cn(stats.slow ? "font-semibold text-late" : "")}>{stats.slow} szakaszon 1+ perc veszteség</span>
         </p>
-        <Legend metric="loss" />
+        <Legend />
       </div>
 
       {stats.top.length ? (
@@ -255,7 +261,7 @@ export function CityHeat({ data }: { data: CityHeatData }) {
             <li key={`${s.from}-${s.to}-${i}`}>
               <button type="button" onClick={() => setPicked(s)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent">
                 <span className="w-4 font-mono text-xs text-muted-foreground">{i + 1}</span>
-                <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: heatColor("loss", ex) }} />
+                <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: heatColor(ex) }} />
                 <span className="min-w-0 flex-1 truncate text-[12.5px]">
                   {s.from} → {s.to}
                 </span>
@@ -266,6 +272,20 @@ export function CityHeat({ data }: { data: CityHeatData }) {
           ))}
         </ol>
       ) : null}
+    </div>
+  );
+}
+
+function Legend() {
+  return (
+    <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground" aria-hidden>
+      <span>gyorsabb</span>
+      <span className="flex h-2.5 overflow-hidden rounded-full">
+        {LEGEND_STEPS.map((s) => (
+          <span key={s} className="w-5" style={{ backgroundColor: heatColor(s) }} />
+        ))}
+      </span>
+      <span>{Math.round(LEGEND_STEPS[LEGEND_STEPS.length - 1] / 60)}+ perc veszteség</span>
     </div>
   );
 }

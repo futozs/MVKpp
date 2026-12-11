@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Crosshair,
-  Gauge,
-  ShieldCheck,
-  Wrench,
-} from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Crosshair, Gauge } from "lucide-react";
 import {
   fmtClock,
   fmtDelay,
@@ -269,13 +262,6 @@ export function VehiclePanel({
   const allRoutes = routesQ.data?.routes;
   const latestRoutes = useMemo(() => (allRoutes?.length ? allRoutes.filter((r) => r.period_ym === allRoutes[0].period_ym) : []), [allRoutes]);
 
-  // A jármű saját üzemzavar-előélete: ez teszi teljessé a képet arról,
-  // mennyire megbízható ez a konkrét kocsi.
-  const incQ = useStatsQuery(
-    useCallback(() => statsApi.vehicleIncidents(vehicleId!), [vehicleId]),
-    [vehicleId],
-    Boolean(vehicleId),
-  );
 
   return (
     <div className="space-y-4">
@@ -305,6 +291,7 @@ export function VehiclePanel({
                 }))}
               isFavorite={isFavoriteVehicle}
               onToggleFavorite={toggleFavoriteVehicle}
+              limit={16}
             />
           </div>
         )}
@@ -399,30 +386,21 @@ export function VehiclePanel({
                   </div>
 
                   {s ? (
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-                      <StatTile
-                        label="Első pont"
-                        value={fmtClock(s.first_ts)}
-                      />
-                      <StatTile
-                        label="Utolsó pont"
-                        value={fmtClock(s.last_ts)}
-                      />
-                      <StatTile
-                        label="Csúcssebesség"
-                        value={
-                          s.max_speed_dms != null
-                            ? `${Math.round((s.max_speed_dms / 10) * 3.6)} km/h`
-                            : ""
-                        }
-                      />
-                      <StatTile
-                        label="Hiányos menet"
-                        value={s.gaps_n}
-                        sub="részleges vagy megszakadt"
-                        tone={s.gaps_n > 0 ? "late" : "ontime"}
-                      />
-                    </div>
+                    <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground tabular-nums">
+                      <span>
+                        <span className="font-semibold text-foreground">{fmtClock(s.first_ts)}–{fmtClock(s.last_ts)}</span> között jelzett
+                      </span>
+                      {s.max_speed_dms != null ? (
+                        <span>
+                          csúcs <span className="font-semibold text-foreground">{Math.round((s.max_speed_dms / 10) * 3.6)} km/h</span>
+                        </span>
+                      ) : null}
+                      {s.gaps_n > 0 ? (
+                        <span className="text-late">
+                          <span className="font-semibold">{s.gaps_n}</span> hiányos menet
+                        </span>
+                      ) : null}
+                    </p>
                   ) : null}
 
                   <ChartFrame
@@ -432,11 +410,15 @@ export function VehiclePanel({
                   </ChartFrame>
 
                   {d.runs.length ? (
-                    <ChartFrame
-                      title="Menetek részletesen"
-                      hint={`${d.runs.length} menet ezen a napon`}
-                    >
-                      <div className="-mx-4 overflow-x-auto sm:mx-0">
+                    <details className="group rounded-xl border border-border bg-card">
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+                        Menetek táblázatban
+                        <span className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
+                          {d.runs.length} menet
+                          <ChevronDown aria-hidden className="h-4 w-4 transition-transform duration-fast group-open:rotate-180" />
+                        </span>
+                      </summary>
+                      <div className="overflow-x-auto px-2 pb-3 sm:px-4">
                         <table className="w-full min-w-[34rem] text-xs">
                           <thead>
                             <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -509,13 +491,14 @@ export function VehiclePanel({
                           </tbody>
                         </table>
                       </div>
-                    </ChartFrame>
+                    </details>
                   ) : null}
                 </div>
               );
             }}
           </QueryBoundary>
 
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] xl:items-start">
           <ChartFrame
             title="Napi nyomvonal"
             hint={
@@ -552,48 +535,7 @@ export function VehiclePanel({
             )}
           </ChartFrame>
 
-          <ChartFrame
-            title="Üzemzavar-előélet"
-          >
-            {incQ.data?.incidents.length ? (
-              <ul className="divide-y divide-border">
-                {incQ.data.incidents.slice(0, 12).map((i) => (
-                  <li key={i.incident_id} className="flex items-start gap-2.5 py-2.5">
-                    <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold">
-                        {i.kind === "mid_trip_stop"
-                          ? "Menet közben elnémult"
-                          : i.kind === "stuck"
-                            ? "Helyben állt"
-                            : i.kind === "no_signal"
-                              ? "Adatkiesés (nincs térerő)"
-                              : i.kind === "absence"
-                                ? "Kiesett a flottából"
-                                : "Korai bevonás"}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">{i.note}</p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-[11px] font-semibold tabular-nums">
-                        {i.kind === "absence" && i.absent_days != null
-                          ? `${i.absent_days} nap`
-                          : fmtDuration(i.duration_s)}
-                      </p>
-                      <p className="text-[10px] tabular-nums text-muted-foreground">
-                        {i.service_date.slice(5)} · {i.confidence}%
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-                <ShieldCheck className="h-4 w-4 text-ontime" />
-                Ehhez a járműhöz nincs rögzített üzemzavar.
-              </p>
-            )}
-          </ChartFrame>
+          </div>
         </>
       ) : null}
     </div>

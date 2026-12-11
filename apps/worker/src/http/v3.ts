@@ -6,7 +6,7 @@ import { HttpError, sendJson, type Router } from "./router.ts";
 import type { Ctx } from "./compat.ts";
 import { plan, segmentEstimate } from "../planner.ts";
 import { disruptions, liveBreakdowns } from "../disruptions.ts";
-import { cityHeat, clampHeatQuery, routeHeat } from "../heat.ts";
+import { cityHeat, clampHeatQuery } from "../heat.ts";
 import { boardAt, findBreakdowns, fleetDay, fleetRecords, type RecordPeriod } from "../fleetHistory.ts";
 import { latestReport } from "../ml/store.ts";
 import { latestMotionReport } from "../motion/store.ts";
@@ -275,17 +275,6 @@ export function registerV3(r: Router, ctx: Ctx) {
       popular = { date: engine.today, ids: popularStopIds(day.feed, day.services) };
     }
     sendJson(req, res, 200, popular, { "cache-control": "public, max-age=3600" });
-  });
-
-  /** Vonal-hőtérkép: megálló × óra  késés és késésnövekmény (lezárt napokból). */
-  r.get("/engine/heat/route", async (req, res) => {
-    const route = (req.query.get("route") ?? "").trim();
-    if (!/^[\w-]{1,8}$/.test(route)) throw new HttpError(400, "hiányzó vagy érvénytelen ?route=");
-    const day = feeds.cachedDay(engine.today);
-    if (!day) throw new HttpError(503, "még nincs betöltve a mai menetrend");
-    const data = await routeHeat(day, route, req.query.get("dir"), clampHeatQuery(req.query.get("days") ?? 28, req.query.get("daytype") ?? 0));
-    if (!data) throw new HttpError(404, "ismeretlen vonal");
-    sendJson(req, res, 200, data, { "cache-control": "public, max-age=600" });
   });
 
   /** Városi hőtérkép: megállóközönként, óránként mennyi időt veszít a busz a menetrendhez képest. */

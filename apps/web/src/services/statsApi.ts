@@ -457,13 +457,6 @@ export const statsApi = {
       `/incidents/summary?from=${from}&to=${to}&minConfidence=${minConfidence}`,
     ),
 
-  vehicleIncidents: (id: string) =>
-    get<{
-      vehicleId: string;
-      presence: Record<string, number | string | null> | null;
-      incidents: Incident[];
-    }>(`/vehicle/${encodeURIComponent(id)}/incidents`),
-
   route: (short: string, from: string, to: string) =>
     get<{ route: string; days: RouteDay[] }>(
       `/route/${encodeURIComponent(short)}?from=${from}&to=${to}`,

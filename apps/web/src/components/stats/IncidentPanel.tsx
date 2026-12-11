@@ -16,7 +16,7 @@ const RANGES = [
 type RangeId = (typeof RANGES)[number]["id"];
 
 /** egyszerre ennyi sor a listában, gombbal bővíthető */
-const PAGE = 100;
+const PAGE = 30;
 
 const TZ = "Europe/Budapest";
 const HM = new Intl.DateTimeFormat("hu-HU", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
@@ -67,6 +67,8 @@ export function IncidentPanel({ onOpenDisruptions }: { onOpenDisruptions?: () =>
 
 function CancellationBody({ data }: { data: CancellationsV3 }) {
   const [shown, setShown] = useState(PAGE);
+  // vonal nélküli sor (a menetrendben már nem található menet) a listában semmit nem mond
+  const rows = useMemo(() => data.list.filter((c) => c.r), [data]);
   const s = useMemo(() => {
     const colors = new Map(data.routes.map((r) => [r.r, r]));
     const byRoute = new Map<string, number>();
@@ -123,7 +125,7 @@ function CancellationBody({ data }: { data: CancellationsV3 }) {
 
       <ChartFrame title="Menetek" hint={`${s.total.toLocaleString("hu-HU")} törlés, legújabb elöl`}>
         <ul className="divide-y divide-border/60">
-          {data.list.slice(0, shown).map((c, i) => {
+          {rows.slice(0, shown).map((c, i) => {
             const col = c.r ? s.colors.get(c.r) : undefined;
             return (
               <li key={`${c.d}|${c.r}|${c.ts}|${i}`} className="flex items-center gap-3 py-2">
@@ -135,13 +137,13 @@ function CancellationBody({ data }: { data: CancellationsV3 }) {
             );
           })}
         </ul>
-        {shown < data.list.length ? (
+        {shown < rows.length ? (
           <button
             type="button"
-            onClick={() => setShown((n) => n + PAGE * 5)}
+            onClick={() => setShown((n) => n + PAGE * 4)}
             className="mt-3 w-full rounded-lg border border-border py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            Még {Math.min(PAGE * 5, data.list.length - shown)} ({data.list.length - shown} van hátra)
+            Még {Math.min(PAGE * 4, rows.length - shown)} ({rows.length - shown} van hátra)
           </button>
         ) : null}
       </ChartFrame>

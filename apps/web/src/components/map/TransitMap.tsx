@@ -369,7 +369,8 @@ export function TransitMap({
 
   const activeFilters = activeFilterCount(filters);
   const summary = activeFilters ? filterSummary(filters, routes, vehicleResults.length) : "";
-  const onRoad = vehicleResults.filter((v) => v.lat != null && v.lon != null).length;
+  // jellel kint lévő járművek: a jel nélküli busz becslése nem számít bele
+  const onRoad = vehicleResults.filter((v) => v.lat != null && v.lon != null && !v.estimated).length;
   const look = lookById(tileLayerId);
   const credits = [CREDIT_OSM, CREDIT_PROTOMAPS, ...(look.satellite ? [CREDIT_ESRI] : []), ...(is3d || look.topo ? [CREDIT_DEM] : [])];
 

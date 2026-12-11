@@ -1,7 +1,4 @@
-/**
- * Hőtérkép-alapok a menetrendből: megállóköz-szakaszok nyomvonala (a városi
- * hőtérképhez) és egy vonal-irány fő megállósora (a vonal-hőtérkép soraihoz).
- */
+/** A városi hőtérkép alapja a menetrendből: a megállóköz-szakaszok nyomvonala. */
 import type { LatLon, ProjectedShape } from "./geo.ts";
 import { fastDistM } from "./geo.ts";
 import type { Feed } from "./gtfs/feed.ts";
@@ -65,42 +62,4 @@ export function segmentPaths(feed: Feed): Map<string, SegmentPath> {
   for (const [key, seg] of out) seg.routes = [...(routesOf.get(key) ?? [])].sort((a, b) => a.localeCompare(b, "hu", { numeric: true }));
   segCache.set(feed, out);
   return out;
-}
-
-export type RouteDirection = { dir: string; headsign: string; trips: number };
-
-/** Egy vonal irányai (a legtöbb menettel bíró célállomás-felirattal). */
-export function routeDirections(feed: Feed, routeShort: string): RouteDirection[] {
-  const byDir = new Map<string, Map<string, number>>();
-  for (const t of feed.trips.values()) {
-    if ((feed.routes.get(t.routeId)?.short ?? t.routeId) !== routeShort) continue;
-    const m = byDir.get(t.dir) ?? byDir.set(t.dir, new Map()).get(t.dir)!;
-    m.set(t.headsign, (m.get(t.headsign) ?? 0) + 1);
-  }
-  return [...byDir.entries()]
-    .map(([dir, m]) => {
-      const [headsign] = [...m.entries()].sort((a, b) => b[1] - a[1])[0];
-      return { dir, headsign, trips: [...m.values()].reduce((a, b) => a + b, 0) };
-    })
-    .sort((a, b) => a.dir.localeCompare(b.dir));
-}
-
-/**
- * Egy vonal-irány fő megállósora (a leggyakoribb nyomvonal), és az irány
- * összes nyomvonala (a tényadatok szűréséhez  betérő menetekkel együtt).
- */
-export function mainPattern(feed: Feed, routeShort: string, dir: string): { stops: { id: string; name: string }[]; shapeIds: string[] } | null {
-  const count = new Map<string, { n: number; tripId: string }>();
-  for (const t of feed.trips.values()) {
-    if (t.dir !== dir || (feed.routes.get(t.routeId)?.short ?? t.routeId) !== routeShort || !t.shapeId) continue;
-    const c = count.get(t.shapeId);
-    count.set(t.shapeId, { n: (c?.n ?? 0) + 1, tripId: c?.tripId ?? t.id });
-  }
-  const best = [...count.values()].sort((a, b) => b.n - a.n)[0];
-  const seq = best ? feed.tripStops.get(best.tripId) : undefined;
-  if (!seq?.length) return null;
-  return {
-    stops: seq.map((s) => ({ id: s.stopId, name: feed.stops.get(s.stopId)?.name ?? s.stopId })),
-    shapeIds: [...count.keys()],
-  };
 }
