@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { BoardSnapshot } from "@mvk/core";
 import { API_BASE } from "@/lib/apiBase";
-import { useVisiblePoll } from "@/hooks/useVisiblePoll";
+import { useFallbackPoll, useTopic } from "@/lib/realtime";
 import { fetchCached, roundAt, ttlFor } from "./fleetCache";
 
 const POLL_MS = 15_000;
@@ -18,7 +18,12 @@ export function useFleetBoard(at: number | null) {
   const [loading, setLoading] = useState(false);
   const busy = useRef(false);
 
-  useVisiblePoll(
+  // Élőben a szerver küldi (WebSocket), amint változik; pollozás csak kapcsolat nélkül.
+  useTopic(at == null ? "fleet" : null, (m) => {
+    setData(m.data as BoardSnapshot);
+    setFailed(false);
+  });
+  useFallbackPoll(
     () => {
       if (at != null || busy.current) return;
       busy.current = true;
@@ -34,7 +39,7 @@ export function useFleetBoard(at: number | null) {
         });
     },
     POLL_MS,
-    [at == null],
+    at == null,
   );
 
   const t = at == null ? null : roundAt(at);

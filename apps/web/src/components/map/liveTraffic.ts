@@ -1,39 +1,31 @@
 import { useEffect, useState } from "react";
 import { API_BASE } from "@/lib/apiBase";
-import { serverNow } from "@/lib/realtime";
+import { serverNow, useFallbackPoll, useTopic } from "@/lib/realtime";
 import { escapeHtml } from "./vehicleIcon";
 import { trafficColor } from "./trafficColor";
 
-/** a forgalom-réteg frissítése (ms) */
+/** a forgalom-réteg frissítése WebSocket nélkül (ms) */
 const TRAFFIC_POLL_MS = 30_000;
 
-export type TrafficSegment = { from: string; to: string; routes: string[]; path: [number, number][]; ratio: number; excessS: number; n: number; stuck: number; level: number; lastTs: number };
+export type TrafficSegment = { fromId: string; toId: string; from: string; to: string; routes: string[]; path: [number, number][]; ratio: number; excessS: number; n: number; stuck: number; level: number; lastTs: number };
 
-/** Élő forgalom: a most torlódott szakaszok (félpercenként frissül); kikapcsolva üres. */
+/** Élő forgalom: a most torlódott szakaszok (a szerver küldi, ha változik); kikapcsolva üres. */
 export function useLiveTraffic(enabled: boolean): TrafficSegment[] {
   const [segments, setSegments] = useState<TrafficSegment[]>([]);
-  useEffect(() => {
-    setSegments([]);
-    if (!enabled) return;
-    let alive = true;
-    const load = async () => {
-      try {
-        const res = await fetch(`${API_BASE}/engine/traffic/live`, { cache: "no-store" });
-        if (!res.ok || !alive) return;
-        const data = (await res.json()) as { segments: TrafficSegment[] };
-        if (alive) setSegments(data.segments);
-      } catch {
-        /* a következő kör újrapróbálja */
-      }
-    };
-    void load();
-    const t = setInterval(load, TRAFFIC_POLL_MS);
-    return () => {
-      alive = false;
-      clearInterval(t);
-    };
-  }, [enabled]);
-  return segments;
+  useEffect(() => setSegments([]), [enabled]);
+  useTopic(enabled ? "traffic" : null, (m) => setSegments((m.data as { segments: TrafficSegment[] }).segments));
+  useFallbackPoll(
+    () =>
+      fetch(`${API_BASE}/engine/traffic/live`, { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<{ segments: TrafficSegment[] }>) : null))
+        .then((d) => d && setSegments(d.segments))
+        .catch(() => {
+          /* a következő kör újrapróbálja */
+        }),
+    TRAFFIC_POLL_MS,
+    enabled,
+  );
+  return enabled ? segments : [];
 }
 
 /** A lassító buborékja: mennyire lassú, és miből tudjuk. */

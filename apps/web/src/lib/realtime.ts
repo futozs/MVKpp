@@ -31,6 +31,8 @@ export function serverNow(): number {
 class RealtimeClient {
   private ws: WebSocket | null = null;
   private listeners = new Map<string, Set<Listener>>();
+  /** témánként az utolsó teljes állapot (`data`): egy később csatlakozó komponens azonnal megkapja */
+  private lastState = new Map<string, Msg>();
   private globalListeners = new Set<Listener>();
   private retry = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -76,6 +78,7 @@ class RealtimeClient {
       for (const l of this.globalListeners) l(m);
       const topic = topicOf(m);
       if (!topic) return;
+      if ("data" in m) this.lastState.set(topic, m);
       for (const l of this.listeners.get(topic) ?? []) l(m);
     };
     ws.onclose = () => {
@@ -110,12 +113,15 @@ class RealtimeClient {
     set.add(l);
     this.ensure();
     if (fresh && this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: "sub", topics: [topic] }));
+    const last = fresh ? undefined : this.lastState.get(topic);
+    if (last) queueMicrotask(() => set.has(l) && l(last));
     return () => {
       const s = this.listeners.get(topic);
       if (!s) return;
       s.delete(l);
       if (!s.size) {
         this.listeners.delete(topic);
+        this.lastState.delete(topic);
         if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: "unsub", topics: [topic] }));
       }
     };

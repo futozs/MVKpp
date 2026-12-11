@@ -101,6 +101,8 @@ async function main() {
   const hub = new Hub(server, engine, predictor, parking, forecaster, insights, motion);
   const advent = new AdventTracker(engine, feeds);
   hub.advent = advent;
+  hub.fleet = fleet;
+  hub.traffic = traffic;
   const news = new NewsSource(feeds);
   const ctx = { engine, feeds, predictor, parking, forecaster, traffic, fleet, insights, motion, news, regionalFeeds, regionalRt, startedAt: Date.now(), hubStats: () => hub.status() };
   registerCompat(router, ctx);

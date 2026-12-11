@@ -18,7 +18,9 @@ import { useWatchFeatures } from "@/lib/watchPrefs";
 import { cn } from "@/lib/utils";
 import { arrivalTileText, arrivalTitle, arrivalVehicleLabel, NoticeList, PlatformBadge, SharedStopTag, stopKindLabel } from "@/components/transit/RegionalBits";
 import { useBoardKey } from "@/lib/modes";
+import { useFallbackPoll, useTopic } from "@/lib/realtime";
 
+/** WebSocket nélkül ennyi időnként kérjük le a táblát (ms) */
 const POLL_MS = 4000;
 
 interface StopDetailDrawerProps {
@@ -46,6 +48,7 @@ export function StopDetailDrawer({
   const reduce = useReducedMotion();
   const dragControls = useDragControls();
   const mounted = useRef(true);
+  const reload = useRef<() => void>(() => {});
 
   useEffect(() => {
     mounted.current = true;
@@ -81,12 +84,18 @@ export function StopDetailDrawer({
     };
 
     load(false);
-    const timer = setInterval(() => load(true), POLL_MS);
+    reload.current = () => void load(true);
     return () => {
       alive = false;
-      clearInterval(timer);
+      reload.current = () => {};
     };
   }, [stopId, modesKey]);
+  // A szerver küldi, amint a tábla változik; pollozás csak kapcsolat nélkül.
+  useTopic(stopId ? `stop:${stopId}@${modesKey}` : null, (m) => {
+    setData(m.data as StopArrivalsResponse);
+    setError(null);
+  });
+  useFallbackPoll(() => reload.current(), POLL_MS, Boolean(stopId));
 
   useEffect(() => {
     if (!stopId) return;

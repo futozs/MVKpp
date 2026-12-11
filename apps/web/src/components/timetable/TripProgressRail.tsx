@@ -10,7 +10,9 @@ import {
 } from "@/components/transit/DelayBar";
 import { cn } from "@/lib/utils";
 import { displayVehicleId } from "@/lib/modes";
+import { useFallbackPoll, useTopic } from "@/lib/realtime";
 
+/** WebSocket nélkül ennyi időnként kérjük le (ms) */
 const POLL_MS = 5000;
 const ROW_HEIGHT = 34;
 
@@ -36,6 +38,7 @@ export function TripProgressRail({
     };
   }, []);
 
+  const reload = useRef<() => void>(() => {});
   useEffect(() => {
     const load = async () => {
       try {
@@ -52,9 +55,11 @@ export function TripProgressRail({
     };
 
     load();
-    const timer = setInterval(load, POLL_MS);
-    return () => clearInterval(timer);
+    reload.current = () => void load();
   }, [trip.tripId, vehicleId]);
+  // a menet témája szól, ha a busz továbbhaladt: akkor kérjük le újra a megállósort
+  useTopic(`trip:${trip.tripId}`, () => reload.current());
+  useFallbackPoll(() => reload.current(), POLL_MS);
 
   if (error) {
     return (

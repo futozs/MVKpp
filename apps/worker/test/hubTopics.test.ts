@@ -13,6 +13,8 @@ describe("WebSocket-témák", () => {
     expect(isTopic("stop:1:005511387@rail")).toBe(true);
     expect(isTopic("vehicles@tram,bus,coach,rail")).toBe(true);
     expect(isTopic("trip:1:35051212")).toBe(true);
+    expect(isTopic("fleet")).toBe(true);
+    expect(isTopic("traffic")).toBe(true);
   });
 
   it("ismeretlen összevonás, mód vagy szemét nem", () => {

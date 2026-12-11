@@ -6,7 +6,9 @@
  *   stop:<stopId>    a megálló érkezési táblája; csak ha tényleg változott
  *   trip:<tripId>    egy menet élő állapota (hol tart, késés)
  *   runs:<YYYYMMDD>  a mai menetrend-napló (indult / beért), menetenként azonnal
- *   parking          a parkoló: ki áll melyik végállomáson, ki van a kocsiszínben
+ *   parking          a végállomások: ki áll melyik végállomáson, ki van a kocsiszínben
+ *   fleet            a forgalom: élő rangsor, villamos- és buszhálózat állapota
+ *   traffic          a lassítók (torlódó szakaszok)
  *   sync             a bejelentkezett felhasználó más eszközön mentett beállításai
  *
  * Üzenetformátum: JSON, permessage-deflate tömörítéssel.
@@ -40,6 +42,8 @@ import type { DelayForecaster } from "./forecast.ts";
 import type { TripInsights } from "./insights.ts";
 import type { MotionPredictor } from "./motion/live.ts";
 import type { Parking } from "./parking.ts";
+import type { FleetBoard } from "./fleet.ts";
+import type { TrafficMonitor } from "./traffic.ts";
 import type { VehiclePredictor } from "./predict.ts";
 
 type Client = { ws: WebSocket; topics: Set<string>; userId: string | null; deviceId: string | null; alive: boolean };
@@ -59,7 +63,7 @@ const SPEED_CAP: Record<TransitMode, number> = { tram: 22, bus: 22, coach: 30, r
 const MODES_RE = "(?:@(?:tram|bus|coach|rail)(?:,(?:tram|bus|coach|rail))*)?";
 /** a megállótábla témája a közös megállók összevonásával: `stop:<id>@<módok>~all` (lásd `mergedBoard`) */
 const MERGE_RE = "(?:~(?:all|mvk|coach|off))?";
-const TOPIC_RE = new RegExp(`^(vehicles${MODES_RE}|sync|parking|stop:[\\w:.-]+${MODES_RE}${MERGE_RE}|trip:[\\w:.-]+|runs:\\d{8})$`);
+const TOPIC_RE = new RegExp(`^(vehicles${MODES_RE}|sync|parking|fleet|traffic|stop:[\\w:.-]+${MODES_RE}${MERGE_RE}|trip:[\\w:.-]+|runs:\\d{8})$`);
 
 /** Feliratkozható-e a téma (minden más csendben eldobódik). */
 export const isTopic = (t: string) => TOPIC_RE.test(t);
@@ -89,6 +93,8 @@ export class Hub {
   private motion: MotionPredictor;
   /** az adventi villamos követője (a mozgásbecsléshez) */
   advent: AdventTracker | null = null;
+  fleet: FleetBoard | null = null;
+  traffic: TrafficMonitor | null = null;
   /** járművenként az utolsó jel helye/ideje és a simított tempó (a régi pályához) */
   private pace = new Map<string, { trip: string; a: number; t: number; pace: number }>();
   private insights: TripInsights;
@@ -195,6 +201,8 @@ export class Hub {
       return this.send(c, { t: "vehicles", topic, full: this.engine.snapshot.decoded.filter(keep).map((v) => this.withMotion(v)), at: this.engine.snapshot.fetchedAt });
     }
     if (topic === "parking") return this.send(c, { t: "parking", id: "", data: this.parking.snapshot() });
+    if (topic === "fleet" && this.fleet) return this.send(c, { t: "fleet", topic, id: "", data: this.fleet.snapshot() });
+    if (topic === "traffic" && this.traffic) return this.send(c, { t: "traffic", topic, id: "", data: this.traffic.snapshot() });
     if (topic.startsWith("stop:")) return this.send(c, { t: "stop", topic, id: splitTopic(topic.slice(5)).id, data: this.stopData(topic.slice(5)) });
     if (topic.startsWith("trip:")) return this.send(c, { t: "trip", id: topic.slice(5), data: this.tripData(topic.slice(5)) });
     if (topic.startsWith("runs:")) {
@@ -368,6 +376,8 @@ export class Hub {
       } else if (t.startsWith("trip:")) this.publishIfChanged(t, { t: "trip", id: t.slice(5), data: this.tripData(t.slice(5)) });
     }
     if (this.subs.has("parking")) this.publishIfChanged("parking", { t: "parking", id: "", data: this.parking.snapshot() });
+    if (this.fleet && this.subs.has("fleet")) this.publishIfChanged("fleet", { t: "fleet", id: "", data: this.fleet.snapshot() });
+    if (this.traffic && this.subs.has("traffic")) this.publishIfChanged("traffic", { t: "traffic", id: "", data: this.traffic.snapshot() });
   }
 
   /** Egy megálló (vagy a stop:<id>@… változata) újraküldése, ha valaki figyeli. */
