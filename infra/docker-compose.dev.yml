@@ -1,8 +1,11 @@
-# Fejlesztői adatbázis (ugyanaz az image, mint élesben) + opcionális helyi Redis.
-#   docker compose -f infra/docker-compose.dev.yml up -d
-#   (.env.dev: REDIS_URL=redis://127.0.0.1:6380  vagy egy Upstash-kapcsolati szöveg)
+# Fejlesztői háttér OrbStacken: adatbázis (ugyanaz az image, mint élesben), Redis és a
+# térképcsempék (data/tiles, lásd tools/tiles-update.sh). A worker, a web és az
+# MVK-szimulátor natívan fut (.claude/launch.json), ezek ide kapcsolódnak.
+#   docker compose -p mvk-dev -f infra/docker-compose.dev.yml up -d
+#   (.env.dev: DATABASE_URL=…@127.0.0.1:5433/mvk, REDIS_URL=redis://127.0.0.1:6380)
 services:
   db:
+    restart: unless-stopped
     image: timescale/timescaledb-ha:pg17.11-ts2.31.0  # rögzítve: a mentés-visszaállítás azonos verziót kér
     environment:
       POSTGRES_USER: mvk
@@ -19,10 +22,20 @@ services:
       retries: 20
 
   redis:
+    restart: unless-stopped
     image: redis:7-alpine
     command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
     ports:
       - "6380:6379"
+
+  tiles:
+    restart: unless-stopped
+    image: protomaps/go-pmtiles:v1.31.2
+    command: ["serve", "/data", "--port=8080", "--cors=*", "--cache-size=128"]
+    ports:
+      - "8081:8080"
+    volumes:
+      - ../data/tiles:/data:ro
 
 volumes:
   mvk-dev-db:

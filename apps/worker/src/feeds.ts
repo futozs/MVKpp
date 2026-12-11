@@ -64,7 +64,8 @@ export class FeedManager {
 
   async init(): Promise<void> {
     await this.reloadMeta();
-    if (!this.meta.length) await this.bootstrap();
+    await this.seedBootstrap();
+    if (!this.meta.length) await this.refresh();
     // A két legfrissebb mindig a memóriában van (ma + fallback).
     for (const m of this.meta.slice(0, 2)) await this.load(m.id);
     const latest = this.latest();
@@ -103,18 +104,17 @@ export class FeedManager {
     return this.meta[0] ?? null;
   }
 
-  private async bootstrap() {
+  /** Fejlesztéshez: a BOOTSTRAP_GTFS feed akkor is bekerül, ha közben már egy újabbat is letöltöttünk (a visszajátszott nap ebből él). */
+  private async seedBootstrap() {
     const src = config.bootstrapGtfs;
-    if (src && existsSync(src)) {
-      const buf = statSync(src).isDirectory() ? null : readFileSync(src);
-      const feed = buf ? feedFromZip(new Uint8Array(buf)) : feedFromDir(src);
-      const zip = buf ?? Buffer.alloc(0);
-      log.info("gtfs", `kezdő feed betöltése: ${src} (${feed.version})`);
-      await this.store(feed, zip);
-      await this.reloadMeta();
-      return;
-    }
-    await this.refresh();
+    if (!src || !existsSync(src)) return;
+    const buf = statSync(src).isDirectory() ? null : readFileSync(src);
+    const feed = buf ? feedFromZip(new Uint8Array(buf)) : feedFromDir(src);
+    const known = await sql<{ id: number }>(`SELECT id FROM gtfs_feed WHERE sha256 = $1`, [feed.hash]);
+    if (known[0]) return;
+    log.info("gtfs", `kezdő feed betöltése: ${src} (${feed.version})`);
+    await this.store(feed, buf ?? Buffer.alloc(0));
+    await this.reloadMeta();
   }
 
   /** Letöltés + érvényesítés + tárolás. */
