@@ -150,8 +150,8 @@
   font-size: 12px;
 }
 .mvk-map .maplibregl-popup.mvk-popup .maplibregl-popup-close-button {
-  /* a fejsor közepére: 14px belső margó + (34 − 32) / 2 */
-  top: 15px;
+  /* a fejsor közepére: 14px belső margó + (36 − 32) / 2 */
+  top: 16px;
   right: 14px;
   width: 32px;
   height: 32px;
@@ -196,12 +196,12 @@
 .vp {
   width: min(330px, calc(100vw - 44px));
 }
-/* a csempe, a név első sora és a bezárás gomb egy vonalban, akárhány sorra törik a név */
+/* a csempe és a (legfeljebb kétsoros) név ugyanolyan magas, így egy vonalba esnek */
 .vp-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 9px;
-  min-height: 34px;
+  min-height: 36px;
   padding-right: 38px;
 }
 .vp-route {
@@ -210,7 +210,7 @@
   align-items: center;
   justify-content: center;
   min-width: 46px;
-  height: 34px;
+  height: 36px;
   padding: 0 9px;
   font-size: 16px;
   font-weight: 800;
@@ -221,14 +221,13 @@
   min-width: 0;
   font-size: 15px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.2;
   letter-spacing: -0.012em;
   text-wrap: balance;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  margin-top: calc((34px - 1lh) / 2);
 }
 .vp-title--long {
   font-size: 14px;
@@ -308,7 +307,7 @@
 .vp-speed--moving svg {
   color: hsl(var(--live));
 }
-/* a csempék a feliratuk szerint osztoznak a helyen: az „alacsony padló” is egy sorban marad */
+/* egyforma csempék; csak az nő, amelyiknek a felirata egy sorban máshogy nem férne el */
 .vp-feats {
   display: flex;
   gap: 6px;
@@ -317,7 +316,8 @@
   list-style: none;
 }
 .vp-feat {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: max-content;
   display: grid;
   justify-items: center;
   align-content: start;
