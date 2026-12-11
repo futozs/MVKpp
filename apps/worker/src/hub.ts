@@ -35,6 +35,7 @@ import type { AdventTracker } from "./advent.ts";
 import type { Engine } from "./engine.ts";
 import { journalRecord } from "./http/compat.ts";
 import { errMsg, log } from "./log.ts";
+import { httpMetrics } from "./metrics.ts";
 import type { DelayForecaster } from "./forecast.ts";
 import type { TripInsights } from "./insights.ts";
 import type { MotionPredictor } from "./motion/live.ts";
@@ -77,6 +78,10 @@ export class Hub {
   private clients = new Set<Client>();
   private lastVehicles = new Map<string, string>();
   private lastSent = new Map<string, string>(); // téma → utolsó küldött tartalom (változásfigyeléshez)
+  /** téma → feliratkozók; a tick és a megálló-frissítés csak ezen megy végig, nem minden kliensen */
+  private subs = new Map<string, Set<Client>>();
+  /** megálló-azonosító → a rá vonatkozó `stop:` témák (`stop:<id>`, `stop:<id>@…`) */
+  private stopTopicsById = new Map<string, Set<string>>();
   private engine: Engine;
   private predictor: VehiclePredictor;
   private parking: Parking;
@@ -87,7 +92,7 @@ export class Hub {
   /** járművenként az utolsó jel helye/ideje és a simított tempó (a régi pályához) */
   private pace = new Map<string, { trip: string; a: number; t: number; pace: number }>();
   private insights: TripInsights;
-  stats = { connections: 0, messages: 0 };
+  stats = { connections: 0, messages: 0, bytes: 0 };
 
   constructor(server: Server, engine: Engine, predictor: VehiclePredictor, parking: Parking, forecaster: DelayForecaster, insights: TripInsights, motion: MotionPredictor) {
     this.engine = engine;
@@ -113,8 +118,8 @@ export class Hub {
     this.clients.add(c);
     this.stats.connections++;
     ws.on("pong", () => (c.alive = true));
-    ws.on("close", () => this.clients.delete(c));
-    ws.on("error", () => this.clients.delete(c));
+    ws.on("close", () => this.drop(c));
+    ws.on("error", () => this.drop(c));
     ws.on("message", (raw) => {
       let msg: { t?: string; topics?: unknown; token?: string; deviceId?: string };
       try {
@@ -140,10 +145,47 @@ export class Hub {
       for (const t of topics) {
         if (c.topics.size >= MAX_TOPICS) break;
         if (!isTopic(t)) continue;
-        c.topics.add(t);
+        this.subscribe(c, t);
         await this.initial(c, t);
       }
-    } else if (msg.t === "unsub") for (const t of topics) c.topics.delete(t);
+    } else if (msg.t === "unsub") for (const t of topics) this.unsubscribe(c, t);
+  }
+
+  private subscribe(c: Client, topic: string) {
+    c.topics.add(topic);
+    let set = this.subs.get(topic);
+    if (!set) {
+      set = new Set();
+      this.subs.set(topic, set);
+      if (topic.startsWith("stop:")) {
+        const id = splitTopic(topic.slice(5)).id;
+        let ts = this.stopTopicsById.get(id);
+        if (!ts) this.stopTopicsById.set(id, (ts = new Set()));
+        ts.add(topic);
+      }
+    }
+    set.add(c);
+  }
+
+  private unsubscribe(c: Client, topic: string) {
+    c.topics.delete(topic);
+    const set = this.subs.get(topic);
+    if (!set) return;
+    set.delete(c);
+    if (set.size) return;
+    this.subs.delete(topic);
+    this.lastSent.delete(topic);
+    if (topic.startsWith("stop:")) {
+      const id = splitTopic(topic.slice(5)).id;
+      const ts = this.stopTopicsById.get(id);
+      ts?.delete(topic);
+      if (ts && !ts.size) this.stopTopicsById.delete(id);
+    }
+  }
+
+  private drop(c: Client) {
+    if (!this.clients.delete(c)) return;
+    for (const t of [...c.topics]) this.unsubscribe(c, t);
   }
 
   /** Feliratkozáskor azonnal a teljes állapot. */
@@ -195,10 +237,8 @@ export class Hub {
     };
   }
 
-  private subscribers(topic: string): Client[] {
-    const out: Client[] = [];
-    for (const c of this.clients) if (c.topics.has(topic)) out.push(c);
-    return out;
+  private subscribers(topic: string): Iterable<Client> {
+    return this.subs.get(topic) ?? [];
   }
 
   /**
@@ -287,6 +327,12 @@ export class Hub {
   }
 
   private onTick() {
+    const t0 = performance.now();
+    this.tick();
+    httpMetrics.record("WS tick", performance.now() - t0, 200);
+  }
+
+  private tick() {
     // Járművek: csak a változott sorok, témánként (mód szerint) szűrve.
     const cur = new Map<string, DecodedVehicle>();
     for (const v of this.engine.snapshot.decoded) cur.set(v.id, v);
@@ -302,15 +348,8 @@ export class Hub {
     const del = [...this.lastVehicles.keys()].filter((id) => !cur.has(id));
     for (const id of del) this.lastVehicles.delete(id);
     if (upd.length || del.length) {
-      const byTopic = new Map<string, Client[]>();
-      for (const c of this.clients)
-        for (const t of c.topics)
-          if (t === "vehicles" || t.startsWith("vehicles@")) {
-            const list = byTopic.get(t);
-            if (list) list.push(c);
-            else byTopic.set(t, [c]);
-          }
-      for (const [topic, subs] of byTopic) {
+      for (const [topic, subs] of this.subs) {
+        if (topic !== "vehicles" && !topic.startsWith("vehicles@")) continue;
         const keep = this.vehicleFilter(topic);
         const u = upd.filter(keep);
         // a törölt jármű módját már nem tudjuk: a régi téma csak az MVK-azonosítókat kapja
@@ -321,35 +360,26 @@ export class Hub {
       }
     }
 
-    // Megállók és menetek: újraszámolás, küldés csak változáskor.
-    const stopTopics = new Set<string>();
-    const tripTopics = new Set<string>();
-    for (const c of this.clients)
-      for (const t of c.topics) {
-        if (t.startsWith("stop:")) stopTopics.add(t);
-        else if (t.startsWith("trip:")) tripTopics.add(t);
-      }
-    for (const t of stopTopics) {
-      const rest = t.slice(5);
-      this.publishIfChanged(t, { t: "stop", id: splitTopic(rest).id, data: this.stopData(rest) });
+    // Megállók és menetek: újraszámolás, küldés csak változáskor (a lastSent a leiratkozáskor ürül).
+    for (const t of this.subs.keys()) {
+      if (t.startsWith("stop:")) {
+        const rest = t.slice(5);
+        this.publishIfChanged(t, { t: "stop", id: splitTopic(rest).id, data: this.stopData(rest) });
+      } else if (t.startsWith("trip:")) this.publishIfChanged(t, { t: "trip", id: t.slice(5), data: this.tripData(t.slice(5)) });
     }
-    for (const t of tripTopics) this.publishIfChanged(t, { t: "trip", id: t.slice(5), data: this.tripData(t.slice(5)) });
-    const parkingWatched = this.subscribers("parking").length > 0;
-    if (parkingWatched) this.publishIfChanged("parking", { t: "parking", id: "", data: this.parking.snapshot() });
-    for (const key of this.lastSent.keys()) if (!stopTopics.has(key) && !tripTopics.has(key) && !(key === "parking" && parkingWatched)) this.lastSent.delete(key);
+    if (this.subs.has("parking")) this.publishIfChanged("parking", { t: "parking", id: "", data: this.parking.snapshot() });
   }
 
   /** Egy megálló (vagy a stop:<id>@… változata) újraküldése, ha valaki figyeli. */
   private refreshStop(stopId: string) {
-    const prefix = `stop:${stopId}`;
-    const topics = new Set<string>();
-    for (const c of this.clients) for (const t of c.topics) if (t === prefix || t.startsWith(`${prefix}@`)) topics.add(t);
+    if (!this.stopTopicsById.size) return;
+    const topics = new Set<string>(this.stopTopicsById.get(stopId));
     // állomásnál a vágányok eseménye az állomás témáját is frissíti, közös megállónál a pár témája is
     const feed = this.engine.feeds.cachedDay(this.engine.today)?.feed;
     const parent = feed?.stops.get(stopId)?.parent;
-    if (parent) for (const c of this.clients) for (const t of c.topics) if (t === `stop:${parent}` || t.startsWith(`stop:${parent}@`)) topics.add(t);
+    if (parent) for (const t of this.stopTopicsById.get(parent) ?? []) topics.add(t);
     const twin = feed ? stopTwinsOf(feed).toMvk.get(stopId) : undefined;
-    if (twin) for (const c of this.clients) for (const t of c.topics) if (t.startsWith(`stop:${twin}@`) && splitTopic(t.slice(5)).merge !== "off") topics.add(t);
+    if (twin) for (const t of this.stopTopicsById.get(twin) ?? []) if (t.includes("@") && splitTopic(t.slice(5)).merge !== "off") topics.add(t);
     for (const t of topics) {
       const rest = t.slice(5);
       this.publishIfChanged(t, { t: "stop", id: splitTopic(rest).id, data: this.stopData(rest) });
@@ -368,26 +398,26 @@ export class Hub {
 
   private onRun(r: RunOut) {
     const topic = `runs:${r.serviceDate.replace(/-/g, "")}`;
-    const subs = this.subscribers(topic);
-    if (subs.length) {
+    const subs = this.subs.get(topic);
+    if (subs) {
       const msg = JSON.stringify({ t: "runs", date: topic.slice(5), upd: { [r.tripId]: journalRecord(r, this.engine.matcher.liveDelay(r.tripId, nowUnix())) } });
       for (const c of subs) this.sendRaw(c, msg);
     }
     const tt = `trip:${r.tripId}`;
-    if (this.subscribers(tt).length) this.publishIfChanged(tt, { t: "trip", id: r.tripId, data: this.tripData(r.tripId) });
+    if (this.subs.has(tt)) this.publishIfChanged(tt, { t: "trip", id: r.tripId, data: this.tripData(r.tripId) });
   }
 
   /** A web szólt (Postgres NOTIFY), hogy egy felhasználó beállításai változtak. */
   notifySync(userId: string, keys: string[], originDevice: string | null) {
     const msg = JSON.stringify({ t: "sync", keys });
-    for (const c of this.clients) if (c.userId === userId && c.topics.has("sync") && c.deviceId !== originDevice) this.sendRaw(c, msg);
+    for (const c of this.subscribers("sync")) if (c.userId === userId && c.deviceId !== originDevice) this.sendRaw(c, msg);
   }
 
   private heartbeat() {
     for (const c of this.clients) {
       if (!c.alive) {
         c.ws.terminate();
-        this.clients.delete(c);
+        this.drop(c);
         continue;
       }
       c.alive = false;
@@ -409,6 +439,7 @@ export class Hub {
     }
     c.ws.send(msg);
     this.stats.messages++;
+    this.stats.bytes += msg.length;
   }
 
   status() {
