@@ -10,6 +10,7 @@ import { handleRides } from "./rides.ts";
 import { handleStats } from "./stats.ts";
 import { handleSync } from "./sync.ts";
 import { handleV3Stats } from "./v3stats.ts";
+import { handleReliability } from "./reliability.ts";
 import { json } from "./http.ts";
 
 export async function handleApi(req: Request): Promise<Response> {
@@ -21,6 +22,7 @@ export async function handleApi(req: Request): Promise<Response> {
   if (path === "/v3/rides" || path.startsWith("/v3/rides/")) return handleRides(req);
   if (path === "/v3/usage") return handleUsage(req);
   if (path.startsWith("/v3/admin/")) return handleAdmin(req);
+  if (path === "/v3/reliability" || path.startsWith("/v3/reliability/")) return handleReliability(req);
   if (path.startsWith("/v3/")) return handleV3Stats(req);
   return json({ error: "nincs ilyen végpont" }, 404);
 }

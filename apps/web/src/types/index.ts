@@ -228,7 +228,8 @@ export type ActiveTab =
   | "parking"
   | "planner"
   | "stats"
-  | "fleet";
+  | "fleet"
+  | "reliability";
 
 export type SpeedFilter = "all" | "moving" | "idle";
 

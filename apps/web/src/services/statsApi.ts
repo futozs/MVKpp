@@ -416,7 +416,58 @@ export type RegionalStats = {
   daily: { date: string; n: number; ontime: number | null; avg_delay_s: number | null }[];
 };
 
+/** Havi vonal-megbízhatóság (`/v3/reliability`). Arányok százalékban, késések másodpercben. */
+export type ReliabilityRoute = {
+  route: string;
+  color: string | null;
+  text: string | null;
+  events: number;
+  otp: number | null;
+  otpChange: number | null;
+  latePct: number | null;
+  avgDelayS: number | null;
+  p50DelayS: number | null;
+  p85DelayS: number | null;
+  runs: number;
+  startOtp: number | null;
+  cancelled: number;
+  breakdowns: number;
+};
+
+export type ReliabilityMonth = {
+  month: string;
+  from: string;
+  to: string;
+  partial: boolean;
+  previous: string | null;
+  firstMonth: string;
+  lastMonth: string;
+  network: {
+    events: number;
+    otp: number | null;
+    otpChange: number | null;
+    avgDelayS: number | null;
+    runs: number;
+    cancelled: number;
+    breakdowns: number;
+    days: number;
+  };
+  routes: ReliabilityRoute[];
+};
+
+export type ReliabilityRouteMonth = {
+  month: string;
+  route: string;
+  daily: { date: string; n: number; otp: number | null; avg: number | null }[];
+  hourly: { hour: number; n: number; otp: number | null; avg: number | null }[];
+  worstStops: { stopId: string; name: string; events: number; otp: number | null; p50DelayS: number | null }[];
+  breakdowns: number;
+};
+
 export const statsV3 = {
+  reliability: (month?: string) => getRoot<ReliabilityMonth>(`/v3/reliability${month ? `?month=${month}` : ""}`),
+  reliabilityRoute: (month: string, route: string) =>
+    getRoot<ReliabilityRouteMonth>(`/v3/reliability/route?month=${month}&route=${encodeURIComponent(route)}`),
   /** modes: „coach,rail” részhalmaza (üresen mindkettő) */
   regional: (days: number, modes: string) => getRoot<RegionalStats>(`/v3/stats/regional?days=${days}${modes ? `&modes=${modes}` : ""}`),
   network: (daytype: number, days: number, fromHour: number, toHour: number) =>

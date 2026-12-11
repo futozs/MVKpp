@@ -47,7 +47,7 @@ export interface ViewState {
   focusVehicleId: string | null;
 }
 
-const TABS: ActiveTab[] = ["map", "multistop", "timetable", "parking", "planner", "stats", "fleet"];
+const TABS: ActiveTab[] = ["map", "multistop", "timetable", "parking", "planner", "stats", "fleet", "reliability"];
 
 let cachedView: ViewState | null | undefined;
 

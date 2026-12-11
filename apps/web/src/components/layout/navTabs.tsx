@@ -1,11 +1,12 @@
 import {
+  Activity,
   CalendarClock,
   ChartColumn,
-  Gauge,
+  Flag,
   MapIcon,
   Radar,
   Route,
-  SquareParking,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import type { ActiveTab } from "@/types";
@@ -28,8 +29,9 @@ export const NAV_TABS: readonly NavTab[] = [
 
 /** Az MVK menü oldalai: a hálózatról szólnak, nem a saját utadról. */
 export const MVK_TABS: readonly NavTab[] = [
-  { id: "fleet", label: "Forgalom", short: "Forgalom", icon: Gauge },
-  { id: "parking", label: "Végállomás", short: "Végállomás", icon: SquareParking },
+  { id: "fleet", label: "Forgalom", short: "Forgalom", icon: Activity },
+  { id: "parking", label: "Végállomás", short: "Végállomás", icon: Flag },
+  { id: "reliability", label: "Megbízhatóság", short: "Pontosság", icon: ShieldCheck },
   { id: "stats", label: "Statisztika", short: "Statisztika", icon: ChartColumn },
 ];
 

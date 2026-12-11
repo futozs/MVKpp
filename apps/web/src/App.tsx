@@ -19,6 +19,7 @@ import { RoutePlannerView } from "@/components/routeplanner/RoutePlannerView";
 import { StatsView } from "@/components/stats/StatsView";
 import { ParkingView } from "@/components/parking/ParkingView";
 import { FleetView } from "@/components/fleet/FleetView";
+import { ReliabilityView } from "@/components/reliability/ReliabilityView";
 import { RideLayer } from "@/components/ride/RideLayer";
 import { getActiveRide, useActiveRide } from "@/lib/rides";
 import { NotificationsModal } from "@/components/notifications/NotificationsModal";
@@ -522,6 +523,8 @@ export function App() {
             {activeTab === "planner" && <RoutePlannerView stops={stops} />}
 
             {activeTab === "fleet" && <FleetView routes={mvkRoutes} onFocusTrip={handleFocusTripOnMap} />}
+
+            {activeTab === "reliability" && <ReliabilityView />}
           </div>
 
           <MobileTabBar
