@@ -1,6 +1,6 @@
 import type { LiveVehicle } from "@/types";
 import { boardVehicle } from "@/components/ride/RideLayer";
-import { displayVehicleId, isRegionalId, plateText } from "@/lib/modes";
+import { displayVehicleId, isRegionalId } from "@/lib/modes";
 import { popupIcon, type PopupIcon } from "./popupIcons";
 import { vehicleDelay } from "./filter/filterState";
 import { escapeHtml, safeHex } from "./vehicleIcon";
@@ -45,26 +45,8 @@ function fleetFeatures(t: FleetType): Feature[] {
   return all.filter((f) => f != null);
 }
 
-let measureCtx: CanvasRenderingContext2D | null = null;
-
-function textWidth(text: string, font: string): number {
-  measureCtx ??= document.createElement("canvas").getContext("2d");
-  if (!measureCtx) return 0;
-  measureCtx.font = font;
-  return measureCtx.measureText(text).width;
-}
-
-/**
- * Egy sorba fér-e a járatnév a buborék legnagyobb szélességén (lásd `.vp` a CSS-ben). Ha nem,
- * a buborék az alapszélességén marad, és a név két sorba törik: a hosszú név ne nyújtsa szét.
- */
-function titleFitsOneLine(routeShort: string, headsign: string): boolean {
-  const font = getComputedStyle(document.documentElement).getPropertyValue("--font-sans");
-  const tile = Math.max(46, textWidth(routeShort, `800 16px ${font}`) + 18);
-  const maxWidth = Math.min(372, window.innerWidth - 44);
-  // csempe + köz + a bezárás gomb helye
-  return tile + 10 + textWidth(headsign, `700 15px ${font}`) + 40 <= maxWidth;
-}
+/** a hosszú járatnév kisebb betűvel (`.vp-title--long`) */
+const LONG_TITLE = 34;
 
 /** A jármű buborékja (megnyitáskor készül, így mindig a friss adatot mutatja). A 2D és a 3D térkép közös. */
 export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
@@ -89,10 +71,9 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
         ? escapeHtml(raw.likelyId)
         : ""
       : regional
-        ? ""
+        ? escapeHtml(displayVehicleId(raw.id, raw.plate))
         : id;
-  const idTitle = rail ? "Vonatszám" : ghost ? "Valószínű pályaszám (forda szerint)" : "Pályaszám";
-  const plate = rail || ghost ? null : regional ? displayVehicleId(raw.id, raw.plate) : raw.plate ? plateText(raw.plate) : null;
+  const idTitle = rail ? "Vonatszám" : ghost ? "Valószínű pályaszám (forda szerint)" : regional ? "Rendszám" : "Pályaszám";
   const speed = raw.speed != null && !raw.estimated ? Math.round(raw.speed * 3.6) : null;
   const model = type ? fleetModelShort(type) : null;
   // a teljes típusnév és évszám csak súgóként
@@ -113,13 +94,12 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
   const features = type ? fleetFeatures(type) : [];
 
   const vehicleRow =
-    bigId || plate || speed != null
+    bigId || speed != null
       ? `<div class="vp-veh">
           <div class="vp-veh-main">
             <div class="vp-veh-ids">
               ${ghost && bigId ? `<span class="vp-likely">valószínűleg</span>` : ""}
-              ${bigId ? `<b class="vp-fleet${rail ? " vp-fleet--text" : ""}" title="${idTitle}">${bigId}</b>` : ""}
-              ${plate ? `<span class="vp-plate" title="Rendszám">${escapeHtml(plate)}</span>` : ""}
+              ${bigId ? `<b class="vp-fleet${rail || regional ? " vp-fleet--text" : ""}" title="${idTitle}">${bigId}</b>` : ""}
             </div>
             ${model ? `<div class="vp-model" title="${escapeHtml(modelTitle)}">${escapeHtml(model)}</div>` : ""}
           </div>
@@ -128,10 +108,10 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
       : "";
 
   return `
-    <div class="vp${titleFitsOneLine(raw.routeShort ?? "", raw.headsign ?? "") ? "" : " vp--wrap"}">
+    <div class="vp">
       <div class="vp-head">
         <span class="vp-route" style="background:#${routeColor};color:#${routeText};border-radius:${rail ? "999px" : "9px"}">${routeShort}</span>
-        <strong class="vp-title${headsign.length > 34 ? " vp-title--long" : ""}">${headsign}</strong>
+        <strong class="vp-title${(raw.headsign ?? "").length > LONG_TITLE ? " vp-title--long" : ""}" title="${headsign}">${headsign}</strong>
       </div>
       ${delayLine ? `<div class="vp-delay" style="color:hsl(var(${delayLine.tone}))">${delayLine.text}</div>` : ""}
       ${vehicleRow}
