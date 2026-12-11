@@ -343,7 +343,7 @@ export class PushEngine {
       if (!t || t.excessS < TRAFFIC_ALERT_S || a.cancelled || a.etaMin > TRAFFIC_HORIZON_MIN) continue;
       if (routeFilter && !routeFilter.includes(a.route)) continue;
       await this.enqueue(w, date, a.tripId, "traffic", {
-        title: `Dugó: ${busLabel(a)} kb. +${minText(t.excessS)}`,
+        title: `Lassító: ${busLabel(a)} +${minText(t.excessS)}`,
         body: `${t.fromName} → ${t.toName} között beállt a forgalom  kb. ${a.etaMin} perc múlva ér a ${w.stop_name} megállóba.`,
       });
     }

@@ -74,7 +74,7 @@ export function MapLayersControl({
   }, [open]);
 
   const toggles: { key: LayerKey; label: string; hint?: string; disabled?: boolean }[] = [
-    { key: "traffic", label: "Forgalom (dugók)", hint: "élőben, a buszok menetidejéből" },
+    { key: "traffic", label: "Lassítók", hint: "ahol a busz időt veszít" },
     { key: "others", label: "Többi busz követéskor", hint: "utazás közben is, halványan" },
     { key: "stops", label: "Megállók" },
     { key: "onlyWatched", label: "Csak a figyelt megállók", hint: `${watchedStops} figyelt`, disabled: !filters.stops },

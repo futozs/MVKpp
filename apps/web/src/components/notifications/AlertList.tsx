@@ -6,7 +6,7 @@ import { pruneAlerts, removeAlert, useAlerts, type AlertWatch } from "@/lib/aler
 const hm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
 function describe(a: AlertWatch): { icon: typeof Footprints; title: string; sub: string } {
-  if (a.kind === "traffic") return { icon: TrafficCone, title: `Dugóriasztás  ${a.stopName}`, sub: a.routeShorts?.length ? `csak: ${a.routeShorts.join(", ")}` : "bármelyik ide tartó busz" };
+  if (a.kind === "traffic") return { icon: TrafficCone, title: `Lassító-riasztás  ${a.stopName}`, sub: a.routeShorts?.length ? `csak: ${a.routeShorts.join(", ")}` : "bármelyik ide tartó busz" };
   if (a.kind === "transfer") {
     const p = a.params ?? {};
     return { icon: Shuffle, title: `Átszállás  ${a.stopName}`, sub: `${p.fromRoute ?? "?"} → ${p.toRoute ?? "?"}, szólok, ha veszélybe kerül` };
@@ -34,7 +34,7 @@ export function AlertList() {
   if (!alerts.length) return null;
   return (
     <div className="space-y-2">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Indulás, dugó, átszállás ({alerts.length})</p>
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Indulás, lassító, átszállás ({alerts.length})</p>
       <ul className="divide-y divide-border/60 rounded-lg border border-border">
         {alerts.map((a) => {
           const d = describe(a);

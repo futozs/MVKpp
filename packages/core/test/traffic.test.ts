@@ -48,4 +48,13 @@ describe("élő forgalom szakaszonként", () => {
     expect(segmentCongestion([], [{ elapsedS: 300, typicalS: 100, lateS: 20 }], NOW)).toBeNull();
     expect(segmentCongestion([ob(60, 300, 100, 240), ob(300, 280, 100, 180)], [], NOW)).not.toBeNull();
   });
+
+  it("ahol a menetrend több időt ad, a tovább tartó, de időt nem vesztő busz nem lassító", () => {
+    // Újgyőri főtér → piac: szokásosan 31 mp, a menetrend 58 mp-et ad
+    const hold = (agoS: number, travelS: number) => ({ endTs: NOW - agoS, travelS, typicalS: 31, lateS: 120, schedS: 58 });
+    expect(segmentCongestion([hold(60, 80), hold(200, 85)], [], NOW)).toBeNull();
+    expect(segmentCongestion([], [{ elapsedS: 130, typicalS: 31, lateS: 120, schedS: 58 }], NOW)).toBeNull();
+    // ha a menetrendi időnél is jóval tovább tart, az már valódi lassító
+    expect(segmentCongestion([hold(60, 160), hold(200, 170)], [], NOW)).not.toBeNull();
+  });
 });

@@ -37,7 +37,7 @@ export function causes(v: BoardVehicle): Cause[] {
   const p = v.pickup;
   if (p) {
     const where = p.from === p.to ? p.from : `${p.from} → ${p.to}`;
-    out.push({ tone: p.jam ? "jam" : "late", text: `${p.ongoing ? "Most veszít" : "Felszedte"}: ${where} ${minShort(p.gainS)}${p.jam ? " · dugó" : ""}` });
+    out.push({ tone: p.jam ? "jam" : "late", text: `${p.ongoing ? "Most veszít" : "Felszedte"}: ${where} ${minShort(p.gainS)}${p.jam ? " · lassító" : ""}` });
   }
   if (!out.length && v.delayS >= 180) out.push({ tone: "muted", text: "Apránként gyűlt össze" });
   return out;

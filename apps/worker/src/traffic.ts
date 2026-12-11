@@ -1,5 +1,5 @@
 /**
- * Élő forgalom (dugók) a térképhez: szakaszonként (megállótól megállóig) a
+ * Lassítók a térképhez: szakaszonként (megállótól megállóig) a
  * buszok mostani menetideje a szokásoshoz képest  a core `segmentCongestion`
  * dönti el, hol áll be az út. Az átért buszok mellett a most bent ragadtakat
  * is nézzük, így a dugó azonnal látszik.
@@ -41,7 +41,7 @@ export class TrafficMonitor {
       if (typical && travel > 0) {
         const k = `${prev.stopId}|${e.stopId}`;
         const list = this.obs.get(k) ?? [];
-        list.push({ endTs: e.arrTs, travelS: travel, typicalS: typical, lateS: e.delayS });
+        list.push({ endTs: e.arrTs, travelS: travel, typicalS: typical, lateS: e.delayS, schedS: e.schedArrS - prev.schedDepS });
         // csak a friss mérések kellenek
         while (list.length > 12 || (list.length && e.arrTs - list[0].endTs > TRAFFIC.WINDOW_S)) list.shift();
         this.obs.set(k, list);
@@ -90,7 +90,7 @@ export class TrafficMonitor {
       if (elapsed <= 0) continue;
       const k = `${ev.stopId}|${next.stopId}`;
       const lateS = now - (localMidnightUnix(run.serviceDate) + next.arr);
-      stuck.set(k, [...(stuck.get(k) ?? []), { elapsedS: elapsed, typicalS: typical, lateS }]);
+      stuck.set(k, [...(stuck.get(k) ?? []), { elapsedS: elapsed, typicalS: typical, lateS, schedS: next.arr - ev.schedDepS }]);
     }
 
     const segments: TrafficSegment[] = [];

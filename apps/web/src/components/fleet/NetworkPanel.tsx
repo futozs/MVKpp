@@ -57,7 +57,7 @@ export function NetworkPanel({ data, routes }: { data: BoardSnapshot; routes: st
           <CorridorList corridors={corridors} />
         ) : (
           <p className="mt-3 text-[12.5px] text-muted-foreground">
-            {routes.length ? "A kiválasztott vonalakat nem érinti dugó a gerincen." : "Nincs dugó a legalább öt vonal közös szakaszain."}
+            {routes.length ? "A kiválasztott vonalakat nem érinti lassító a gerincen." : "Nincs lassító a legalább öt vonal közös szakaszain."}
           </p>
         )}
       </section>

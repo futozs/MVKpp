@@ -1,5 +1,6 @@
 /**
- * Élő forgalom a buszok menetidejéből: hol áll be az út most.
+ * Lassítók a buszok menetidejéből: hol halad most lassabban a busz, mint
+ * amennyit a menetrend és a szokásos menetidő megenged.
  *
  * Két jel szakaszonként (megállótól megállóig, a menetidőben a megállóban
  * állás nincs benne):
@@ -12,9 +13,11 @@
  * lámpát kap): ahhoz erősebb lassulás kell. A rövid szakaszok arányát a
  * minimális többletidő szűri (30 mp helyett 50 nem dugó).
  *
- * A menetrend előtt járó busz kivár (Újgyőri főtér, piac): lassan gurul vagy
- * a megálló előtt áll, ami nem forgalom. Csak a késésben lévő busz lassulása
- * számít, mert dugóban a busz késik.
+ * Egy szakasz alapideje a szokásos menetidő és a menetrendi menetidő közül a
+ * nagyobb: ahol a menetrend több időt ad (kiváró szakasz, pl. Újgyőri főtér →
+ * Újgyőri piac), ott a busz nem veszít időt azzal, hogy tovább tart neki, mint
+ * általában  az nem lassító. És csak a késésben lévő busz lassulása számít:
+ * a menetrend előtt járó busz kivár, nem a forgalom lassítja.
  */
 
 export const TRAFFIC = {
@@ -37,10 +40,13 @@ export const TRAFFIC = {
   MAX_RATIO: 3,
 } as const;
 
-/** egy átért busz egy szakaszon; `lateS`: késése a szakasz végén */
-export type TrafficObs = { endTs: number; travelS: number; typicalS: number; lateS: number };
+/** egy átért busz egy szakaszon; `lateS`: késése a szakasz végén; `schedS`: a menetrend szerinti menetideje */
+export type TrafficObs = { endTs: number; travelS: number; typicalS: number; lateS: number; schedS?: number };
 /** egy most a szakaszon haladó busz: mióta van úton (mp); `lateS`: mennyivel járt le a következő megálló menetrendi ideje */
-export type TrafficStuck = { elapsedS: number; typicalS: number; lateS: number };
+export type TrafficStuck = { elapsedS: number; typicalS: number; lateS: number; schedS?: number };
+
+/** A szakasz alapideje: amennyi idő alatt a busz még nem veszít időt (szokásos vagy menetrendi, a nagyobb). */
+const baseOf = (x: { typicalS: number; schedS?: number }) => Math.max(x.typicalS, x.schedS ?? 0);
 
 export type SegmentCongestion = {
   /** hányszor lassabb a szokásosnál */
@@ -63,7 +69,7 @@ function median(a: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-/** Egy szakasz mostani torlódása, vagy `null`, ha nincs érdemi lassulás. */
+/** Egy szakasz mostani lassítója, vagy `null`, ha nincs érdemi (időveszteséggel járó) lassulás. */
 export function segmentCongestion(obs: readonly TrafficObs[], stuck: readonly TrafficStuck[], now: number): SegmentCongestion | null {
   const recent = obs
     .filter((o) => o.typicalS > 0 && o.lateS >= TRAFFIC.MIN_LATE_S && o.endTs <= now && now - o.endTs <= TRAFFIC.WINDOW_S)
@@ -73,22 +79,22 @@ export function segmentCongestion(obs: readonly TrafficObs[], stuck: readonly Tr
   let ratio = 0;
   let excess = 0;
   if (recent.length >= 2) {
-    ratio = median(recent.map((o) => o.travelS / o.typicalS));
-    excess = median(recent.map((o) => o.travelS - o.typicalS));
+    ratio = median(recent.map((o) => o.travelS / baseOf(o)));
+    excess = median(recent.map((o) => o.travelS - baseOf(o)));
   } else if (recent.length === 1) {
     const o = recent[0];
-    const r = o.travelS / o.typicalS;
-    if (r >= TRAFFIC.SINGLE_MIN_RATIO && o.travelS - o.typicalS >= TRAFFIC.SINGLE_MIN_EXCESS_S) {
+    const r = o.travelS / baseOf(o);
+    if (r >= TRAFFIC.SINGLE_MIN_RATIO && o.travelS - baseOf(o) >= TRAFFIC.SINGLE_MIN_EXCESS_S) {
       ratio = r;
-      excess = o.travelS - o.typicalS;
+      excess = o.travelS - baseOf(o);
     }
   }
 
   let stuckN = 0;
   for (const s of stuck) {
     if (s.typicalS <= 0 || s.lateS < TRAFFIC.MIN_LATE_S) continue;
-    const ex = s.elapsedS - s.typicalS;
-    const r = s.elapsedS / s.typicalS;
+    const ex = s.elapsedS - baseOf(s);
+    const r = s.elapsedS / baseOf(s);
     if (ex < TRAFFIC.STUCK_MIN_EXCESS_S || r < TRAFFIC.MIN_RATIO) continue;
     stuckN++;
     // A bent ragadt busz alsó becslés (még nem ért át)  ha lassabb, mint amit az átértek mutatnak, az a mostani állapot.

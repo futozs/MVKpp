@@ -36,12 +36,12 @@ export function TrafficAlertSwitch({ stopId, stopName, routeShorts }: { stopId: 
       <label className="flex items-center gap-3">
         <TrafficCone aria-hidden className="h-4 w-4 shrink-0 text-amber-300" />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">Dugóriasztás</span>
+          <span className="block text-sm font-semibold">Lassító-riasztás</span>
           <span className="block text-[11px] text-muted-foreground">
             Szólok, ha az ide tartó busz előtt beáll a forgalom{routeShorts.length ? ` (${routeShorts.join(", ")})` : ""}.
           </span>
         </span>
-        <Switch checked={on} disabled={busy} onCheckedChange={(v) => void toggle(v)} aria-label="Dugóriasztás ehhez a megállóhoz" />
+        <Switch checked={on} disabled={busy} onCheckedChange={(v) => void toggle(v)} aria-label="Lassító-riasztás ehhez a megállóhoz" />
       </label>
       {note ? <p className="text-[11px] text-muted-foreground">{note}</p> : null}
     </div>

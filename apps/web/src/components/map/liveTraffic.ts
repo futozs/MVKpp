@@ -36,18 +36,18 @@ export function useLiveTraffic(enabled: boolean): TrafficSegment[] {
   return segments;
 }
 
-/** A dugó-szakasz buborékja: mennyire lassú, és miből tudjuk. */
+/** A lassító buborékja: mennyire lassú, és miből tudjuk. */
 export function trafficPopupHtml(seg: TrafficSegment): string {
   const mins = Math.floor(seg.excessS / 60);
   const secs = String(seg.excessS % 60).padStart(2, "0");
   const ago = Math.max(0, Math.round((serverNow() - seg.lastTs) / 60));
   const evidence = [seg.n ? `${seg.n} átért busz` : "", seg.stuck ? `${seg.stuck} most bent ragadt` : ""].filter(Boolean).join(", ");
-  const level = seg.level >= 0.75 ? "Beállt" : seg.level >= 0.4 ? "Torlódik" : "Lassul";
+  const level = seg.level >= 0.75 ? "Erős lassító" : seg.level >= 0.4 ? "Lassító" : "Enyhe lassító";
   return `
     <div style="min-width:200px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
         <span style="width:10px;height:10px;border-radius:999px;background:${trafficColor(seg.level)}"></span>
-        <strong style="font-size:13px">${level} a forgalom</strong>
+        <strong style="font-size:13px">${level}</strong>
       </div>
       <div style="font-size:12.5px;font-weight:600">${escapeHtml(seg.from)} → ${escapeHtml(seg.to)}</div>
       <div style="margin-top:4px;font-size:12px;color:hsl(var(--muted-foreground))">
