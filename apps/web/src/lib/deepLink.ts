@@ -3,6 +3,7 @@
  * adott megállóval. Hidegindításkor az URL-ből, nyitott appnál a service
  * worker üzenetéből vagy az oldalon belüli értesítés kattintásából jön.
  */
+import { saveTimetableView } from "@/lib/viewState";
 import type { ActiveTab } from "@/types";
 
 export const OPEN_LINK_EVENT = "mvk-open-link";
@@ -15,6 +16,11 @@ export type ParsedLink = { tab: ActiveTab | null; stopId: string | null };
 
 export function stopLink(stopId: string): string {
   return `/?stop=${encodeURIComponent(stopId)}#multistop`;
+}
+
+/** A Menetrend az adott vonallal (a nyilvános vonaloldalról). */
+export function timetableLink(routeId: string, dir: string): string {
+  return `/?route=${encodeURIComponent(routeId)}&dir=${encodeURIComponent(dir)}#timetable`;
 }
 
 export function parseLink(url: string): ParsedLink {
@@ -40,10 +46,16 @@ export function openLink(url: string) {
 /** A hidegindítás hivatkozása egyszer érvényes: utána az URL tiszta (újratöltéskor ne ugorjon vissza). */
 export function consumeInitialLink(): ParsedLink | null {
   const { search, hash, pathname } = window.location;
-  if (!search.includes("stop=") && !hash) return null;
+  if (!search.includes("stop=") && !search.includes("route=") && !hash) return null;
   const parsed = parseLink(window.location.href);
   const rest = new URLSearchParams(search);
+  const route = rest.get("route");
+  // a Menetrend a mentett választással nyílik: így a vonal már kiválasztva vár
+  const dir = rest.get("dir") ?? "";
+  if (parsed.tab === "timetable" && route && STOP_ID_RE.test(route) && /^\w{0,4}$/.test(dir)) saveTimetableView({ routeId: route, dir, tripId: null });
   rest.delete("stop");
+  rest.delete("route");
+  rest.delete("dir");
   const q = rest.toString();
   window.history.replaceState(window.history.state, "", `${pathname}${q ? `?${q}` : ""}`);
   return parsed;

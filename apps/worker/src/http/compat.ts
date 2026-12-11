@@ -354,6 +354,30 @@ export function registerCompat(r: Router, ctx: Ctx) {
   });
 
   /**
+   * Az MVK hálózata egyben a nyilvános megálló- és vonaloldalaknak: vonalanként a
+   * megállók, és csak azok a megállók, amiket vonal érint. A v2-végpontokhoz nem nyúl.
+   */
+  r.get("/gtfs/network.json", (req, res) => {
+    const feed = feeds.latest();
+    if (!feed) throw new HttpError(503, "nincs menetrend");
+    const build = () => {
+      const routes = [...feed.routes.values()].map((x) => ({
+        id: x.id,
+        short: x.short,
+        long: x.long,
+        color: x.color,
+        text: x.text,
+        mode: modeOfRoute(x.id, x.type),
+        stops: [...(feed.routeStops.get(x.id) ?? [])],
+      }));
+      const used = new Set(routes.flatMap((x) => x.stops));
+      const stops = [...feed.stops.values()].filter((s) => used.has(s.id)).map((s) => [s.id, s.code, s.name, s.lat, s.lon]);
+      return { feedVersion: feed.version, routes, stops };
+    };
+    sendPrepared(req, res, catalog.get(feed, "network", build), { "cache-control": "public, max-age=300" });
+  });
+
+  /**
    * Egy nyomvonal pontjai és a pontokig mért hossz (m)  a térkép ezen viszi
    * tovább a buszt két GPS-jel között. A hossz ugyanabból a vetítésből jön,
    * mint az illesztőé, így a worker `along` értékei közvetlenül használhatók.
