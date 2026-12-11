@@ -138,7 +138,7 @@ export function HeaderPopover({
             transition={{ duration: 0.14, ease: ENTER_EASE }}
             style={{ transformOrigin }}
             onBlur={handleBlur}
-            className={cn("absolute z-50 outline-none", PANEL_SURFACE, panelClassName)}
+            className={cn("absolute z-50 outline-hidden", PANEL_SURFACE, panelClassName)}
           >
             {children(close)}
           </motion.div>

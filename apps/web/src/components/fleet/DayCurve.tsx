@@ -101,7 +101,7 @@ export function DayCurve({
         onPointerMove={onMove}
         onPointerUp={() => (rectRef.current = null)}
         onKeyDown={onKey}
-        className="relative cursor-ew-resize touch-none rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative cursor-ew-resize touch-none rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <svg width={w} height={H} className="block" aria-hidden>
           {/* a még el nem jött rész */}

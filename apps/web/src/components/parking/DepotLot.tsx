@@ -74,7 +74,7 @@ function DepotStall({ v, ctx, serviceDate }: { v: DepotVehicle; ctx: LotContext;
       onClick={() => ctx.onSelect(v.id)}
       className={cn(
         "flex flex-col gap-1.5 rounded-xl border border-border bg-background/50 px-2.5 py-2 text-left transition-[border-color,background-color] duration-fast",
-        "hover:border-depot/60 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "hover:border-depot/60 hover:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
         v.reason === "not-today" && "border-dashed",
       )}
     >

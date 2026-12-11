@@ -124,7 +124,7 @@ export function CommuteCard({ className }: { className?: string }) {
   const etaMin = dep ? Math.max(0, Math.round((expectedArrival(dep, now).at - now) / 60)) : null;
 
   return (
-    <section aria-label="Szokásos utad" className={cn("rounded-xl border border-primary/30 bg-primary/[0.06] px-3 py-2.5", className)}>
+    <section aria-label="Szokásos utad" className={cn("rounded-xl border border-primary/30 bg-primary/6 px-3 py-2.5", className)}>
       <div className="flex items-center gap-2">
         <Sparkles aria-hidden className="h-3.5 w-3.5 shrink-0 text-primary" />
         <p className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-wide text-primary">
@@ -139,7 +139,7 @@ export function CommuteCard({ className }: { className?: string }) {
           title={daily ? `${capitalize(commuteDaysText(c))} szólok, amikor indulni kell  koppints a kikapcsoláshoz` : `Szólj ${commuteDaysText(c)}, amikor indulnom kell`}
           className={cn(
             "inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold transition-colors",
-            "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+            "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
             daily ? "border-primary bg-primary text-primary-foreground" : "border-primary/40 text-primary hover:bg-primary/10",
           )}
         >

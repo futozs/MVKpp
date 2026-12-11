@@ -394,7 +394,7 @@ function VehicleGrid({
                 aria-pressed={active === v.vehicle_id}
                 title={`${v.vehicle_id}: ${v.n} menetéből ${v.hits}-t eltaláltunk${v.wrong_picks ? `, ${v.wrong_picks}× tévesen tippeltük rá más menetére` : ""}`}
                 className={cn(
-                  "flex w-full flex-col items-start rounded-lg border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  "flex w-full flex-col items-start rounded-lg border px-2 py-1.5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
                   CHIP_TINT[grade(p)],
                   active === v.vehicle_id && "ring-2 ring-foreground/60",
                 )}

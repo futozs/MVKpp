@@ -75,7 +75,7 @@ export function NewsDialog({ open, onOpenChange, feed, error, isLoading, fresh, 
               ) : null}
             </header>
             {/* relative: a sorok sr-only címkéi is ezen belül maradjanak, különben az egész ablak görgethető lesz */}
-            <div ref={listRef} tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] focus:outline-none">
+            <div ref={listRef} tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] focus:outline-hidden">
               <ListBody feed={feed} error={error} isLoading={isLoading} fresh={fresh} onRetry={onRetry} rows={rows.current} onOpen={setOpenId} />
             </div>
           </section>
@@ -87,7 +87,7 @@ export function NewsDialog({ open, onOpenChange, feed, error, isLoading, fresh, 
 
         <DialogClose
           aria-label="Bezárás"
-          className="absolute right-2.5 top-2.5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="absolute right-2.5 top-2.5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
         >
           <X className="h-[18px] w-[18px]" />
         </DialogClose>
@@ -113,7 +113,7 @@ function ListBody({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-[13px] font-semibold transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-[13px] font-semibold transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
         >
           <RotateCw aria-hidden className="h-3.5 w-3.5" />
           Újra
@@ -135,7 +135,7 @@ function ListBody({
             }}
             type="button"
             onClick={() => onOpen(it.id)}
-            className="group grid w-full grid-cols-[2.75rem_minmax(0,1fr)_1rem] items-start gap-x-3.5 px-5 py-3.5 text-left transition-colors hover:bg-accent/45 focus-visible:bg-accent/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+            className="group grid w-full grid-cols-[2.75rem_minmax(0,1fr)_1rem] items-start gap-x-3.5 px-5 py-3.5 text-left transition-colors hover:bg-accent/45 focus-visible:bg-accent/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
           >
             <DateTab unix={it.modifiedAt} isFresh={fresh.has(it.id)} />
             <div className="min-w-0">
@@ -147,7 +147,7 @@ function ListBody({
               {it.summary && it.summary !== it.title ? <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">{it.summary}</p> : null}
               {it.routes.length ? <RouteStrip ids={it.routes} routes={feed.routes} /> : null}
             </div>
-            <ChevronRight aria-hidden className="mt-1 h-4 w-4 text-muted-foreground/45 transition-[transform,color] duration-fast group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
+            <ChevronRight aria-hidden className="mt-1 h-4 w-4 text-muted-foreground/45 transition-[transform,translate,scale,rotate,color] duration-fast group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
           </button>
         </li>
       ))}
@@ -224,7 +224,7 @@ function Article({ item, routes, onBack, onShowRoute }: { item: NewsItem; routes
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex h-9 items-center gap-0.5 rounded-lg pl-1.5 pr-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="inline-flex h-9 items-center gap-0.5 rounded-lg pl-1.5 pr-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
         >
           <ChevronLeft aria-hidden className="h-[18px] w-[18px]" />
           Hírek
@@ -236,7 +236,7 @@ function Article({ item, routes, onBack, onShowRoute }: { item: NewsItem; routes
             {publishedLabel(item.modifiedAt)}
             {item.type ? <span className="ml-2 rounded-md border border-border px-1.5 py-px text-[10.5px] font-semibold uppercase tracking-[0.06em]">{item.type}</span> : null}
           </p>
-          <h2 ref={heading} id={titleId} tabIndex={-1} className="mt-2 text-balance text-[20px] font-bold leading-[1.25] tracking-[-0.012em] text-foreground focus:outline-none">
+          <h2 ref={heading} id={titleId} tabIndex={-1} className="mt-2 text-balance text-[20px] font-bold leading-tight tracking-[-0.012em] text-foreground focus:outline-hidden">
             {item.title}
           </h2>
 
@@ -251,7 +251,7 @@ function Article({ item, routes, onBack, onShowRoute }: { item: NewsItem; routes
                     onClick={() => onShowRoute(id)}
                     title="Csak ez a járat a térképen"
                     aria-label={`${routes[id].short}: csak ez a járat a térképen`}
-                    className="rounded-md transition-transform duration-fast hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95"
+                    className="rounded-md transition-transform duration-fast hover:-translate-y-px focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95"
                   >
                     <RouteTile short={routes[id].short} color={routes[id].color} text={routes[id].text} />
                   </button>

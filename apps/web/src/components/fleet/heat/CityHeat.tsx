@@ -197,13 +197,13 @@ export function CityHeat({ data }: { data: CityHeatData }) {
     <div className="space-y-3">
       <div className="relative overflow-hidden rounded-xl border border-border">
         <div ref={el} className="mvk-map h-[min(62dvh,520px)] w-full bg-muted" aria-label="Városi hőtérkép" />
-        <div className="pointer-events-none absolute inset-x-2 top-2 z-[500] flex justify-center">
-          <span className="rounded-full border border-border bg-card/90 px-3 py-1 font-mono text-sm font-bold tabular-nums shadow-md backdrop-blur-sm">
+        <div className="pointer-events-none absolute inset-x-2 top-2 z-500 flex justify-center">
+          <span className="rounded-full border border-border bg-card/90 px-3 py-1 font-mono text-sm font-bold tabular-nums shadow-md backdrop-blur-xs">
             {hourLabel(hour)} óra
           </span>
         </div>
         {picked ? (
-          <div className="absolute inset-x-2 bottom-2 z-[500] rounded-xl border border-border bg-card/95 p-3 text-[12.5px] shadow-lg backdrop-blur-sm sm:left-auto sm:w-[320px]">
+          <div className="absolute inset-x-2 bottom-2 z-500 rounded-xl border border-border bg-card/95 p-3 text-[12.5px] shadow-lg backdrop-blur-xs sm:left-auto sm:w-[320px]">
             <p className="font-semibold">
               {picked.from} → {picked.to}
             </p>

@@ -70,7 +70,7 @@ function Inspector() {
           Küldés
         </Button>
       </div>
-      {method === "POST" ? <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} spellCheck={false} className="mt-2 w-full rounded-xl border border-input bg-background/60 p-3 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" /> : null}
+      {method === "POST" ? <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} spellCheck={false} className="mt-2 w-full rounded-xl border border-input bg-background/60 p-3 font-mono text-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40" /> : null}
       {error ? <ErrorNote error={error} className="mt-3" /> : null}
       {result ? (
         <div className="mt-4">

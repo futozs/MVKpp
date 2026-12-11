@@ -58,7 +58,7 @@ export function UsersPage() {
                   {data.users.map((u) => (
                     <tr key={u.id} className="border-b border-border/60 last:border-0 hover:bg-accent/30">
                       <td className="px-4 py-2 sm:px-5">
-                        <Link href={`/felhasznalok/${u.id}`} className="font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <Link href={`/felhasznalok/${u.id}`} className="font-semibold hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                           {u.email}
                         </Link>
                         {u.legacyId ? <Pill className="ml-2">v2</Pill> : null}

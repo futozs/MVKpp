@@ -67,7 +67,7 @@ export function TimelineDayPicker({
       className={cn(
         "flex w-9 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-fast",
         "hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30",
-        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+        "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
       )}
     >
       {icon}
@@ -91,7 +91,7 @@ export function TimelineDayPicker({
           aria-label={`Nap: ${formatDayLabel(value)}`}
           className={cn(
             "flex min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm font-semibold transition-colors duration-fast",
-            "hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+            "hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
             !compact && "border-x border-border",
           )}
         >
@@ -131,7 +131,7 @@ export function TimelineDayPicker({
                   className={cn(
                     "flex w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm transition-colors duration-fast",
                     compact ? "h-11" : "h-9",
-                    "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                    "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
                     selected
                       ? "bg-primary/15 font-semibold text-primary"
                       : "text-foreground hover:bg-accent",

@@ -254,7 +254,7 @@ export function StopDetailDrawer({
                     className={cn(
                       "flex items-center gap-2.5 px-3 py-2 transition-colors duration-fast",
                       focusable &&
-                        "cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                        "cursor-pointer hover:bg-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
                     )}
                   >
                     <RouteTile

@@ -86,7 +86,7 @@ export function StatTile({
     <div className="rounded-xl border border-border bg-card px-3.5 py-3">
       <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted-foreground">{label}</p>
       {/* Nagy önálló számnál arányos számjegyek (a tabuláris „121” lazán áll). */}
-      <p className={cn("mt-1.5 text-xl font-bold leading-none tracking-tight [overflow-wrap:anywhere] sm:text-[26px]", toneClass)}>{value}</p>
+      <p className={cn("mt-1.5 text-xl font-bold leading-none tracking-tight wrap-anywhere sm:text-[26px]", toneClass)}>{value}</p>
       {sub ? <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{sub}</p> : null}
     </div>
   );
@@ -464,7 +464,7 @@ export function HourHeat({ cells, legend }: { cells: { hour: number; value: numb
 
   return (
     <div className="relative" onPointerLeave={() => setHover(null)}>
-      <div className="grid grid-cols-12 gap-1 sm:grid-cols-[repeat(24,minmax(0,1fr))]">
+      <div className="grid grid-cols-12 gap-1 sm:grid-cols-24">
         {cells.map((c, i) => {
           const a = c.value == null ? 0 : alpha(c.value);
           return (
@@ -473,7 +473,7 @@ export function HourHeat({ cells, legend }: { cells: { hour: number; value: numb
               onPointerEnter={() => setHover(i)}
               className={cn(
                 "flex aspect-square items-center justify-center rounded-[5px] text-[9.5px] font-semibold tabular-nums transition-[outline-color] duration-fast",
-                c.value == null ? "border border-dashed border-border/60 text-muted-foreground/50" : "outline outline-2 outline-transparent",
+                c.value == null ? "border border-dashed border-border/60 text-muted-foreground/50" : "outline-solid outline-2 outline-transparent",
                 hover === i && c.value != null && "outline-foreground/60",
               )}
               style={c.value == null ? undefined : { background: `hsl(var(--primary) / ${a})`, color: a > 0.6 ? "hsl(var(--primary-foreground))" : "hsl(var(--foreground))" }}

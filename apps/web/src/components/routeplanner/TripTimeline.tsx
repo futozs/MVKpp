@@ -83,7 +83,7 @@ function StopRow(props: {
           style={{ borderColor: dot }}
         />
       </div>
-      <p className={cn("min-w-0 pb-1 leading-5 [overflow-wrap:anywhere]", isEndpoint ? "text-sm font-bold" : "text-[13px] font-semibold")}>
+      <p className={cn("min-w-0 pb-1 leading-5 wrap-anywhere", isEndpoint ? "text-sm font-bold" : "text-[13px] font-semibold")}>
         {name}
       </p>
     </li>

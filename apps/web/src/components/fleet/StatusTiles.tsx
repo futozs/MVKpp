@@ -6,7 +6,7 @@ import { busTile, tramTile, type Tile, type Tone } from "./fleetText";
 const TONE: Record<Tone, { box: string; title: string; icon: string }> = {
   ok: { box: "border-border bg-card", title: "text-foreground", icon: "text-ontime" },
   off: { box: "border-border bg-card", title: "text-muted-foreground", icon: "text-muted-foreground" },
-  warn: { box: "border-nosignal/40 bg-nosignal/[0.08]", title: "text-nosignal", icon: "text-nosignal" },
+  warn: { box: "border-nosignal/40 bg-nosignal/8", title: "text-nosignal", icon: "text-nosignal" },
   bad: { box: "border-late/50 bg-late/10", title: "text-late", icon: "text-late" },
 };
 
@@ -27,7 +27,7 @@ function TileButton({ icon: Icon, label, tile, onClick }: { icon: LucideIcon; la
       type="button"
       onClick={onClick}
       role={tile.tone === "bad" ? "alert" : undefined}
-      className={cn("flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors duration-fast hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", t.box)}
+      className={cn("flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors duration-fast hover:brightness-110 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring", t.box)}
     >
       <Icon className={cn("h-5 w-5 shrink-0", t.icon)} aria-hidden />
       <span className="min-w-0">

@@ -53,7 +53,7 @@ export function WeatherReadout({ weather, textClassName, className }: WeatherRea
           <span className="font-mono font-semibold tabular-nums text-foreground">
             {formatTemp(weather.tempC)}
           </span>
-          <span className={cn("max-w-[9rem] truncate", textClassName ?? "hidden")}>
+          <span className={cn("max-w-36 truncate", textClassName ?? "hidden")}>
             {weather.text}
           </span>
         </span>

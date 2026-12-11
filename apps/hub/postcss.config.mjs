@@ -1,8 +1,6 @@
-// A postcss-import fűzi be a web tokens.css-ét a Tailwind ELŐTT (ugyanúgy, mint a főappban).
+// A Tailwind 4 maga fűzi be az @import-olt CSS-t és ad előtagokat (postcss-import, autoprefixer nem kell).
 export default {
   plugins: {
-    "postcss-import": {},
-    tailwindcss: {},
-    autoprefixer: {},
+    "@tailwindcss/postcss": {},
   },
 };

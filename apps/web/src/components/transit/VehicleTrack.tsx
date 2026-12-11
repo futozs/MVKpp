@@ -46,7 +46,7 @@ export function VehicleTrack({
       className={cn(
         "rounded-lg border border-primary/25 bg-primary/[0.07] p-2 shadow-xs sm:p-3",
         trackable &&
-          "cursor-pointer transition-[background-color,transform] duration-fast hover:bg-primary/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]",
+          "cursor-pointer transition-[background-color,transform,translate,scale,rotate] duration-fast hover:bg-primary/12 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]",
         className,
       )}
     >

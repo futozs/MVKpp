@@ -165,7 +165,7 @@ export function TimetableGrid({
                     className={cn(
                       "relative flex h-9 min-w-[46px] items-center justify-center rounded-lg border px-2.5",
                       "font-mono text-sm font-semibold tabular-nums transition-all duration-fast",
-                      "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                      "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
                       isCancelled
                         ? "border-destructive/60 bg-destructive/12 text-destructive line-through decoration-2"
                         : isWaiting

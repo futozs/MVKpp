@@ -138,7 +138,7 @@ export function RideSetup({
         <button
           type="button"
           onClick={() => onStep("from")}
-          className="mx-4 mb-1 flex items-center gap-1.5 self-start rounded-md text-[11.5px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="mx-4 mb-1 flex items-center gap-1.5 self-start rounded-md text-[11.5px] text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
         >
           <MapPin className="h-3 w-3" aria-hidden /> Felszállás: <span className="font-semibold text-foreground">{trip.stops[fromIdx]?.name}</span>
         </button>

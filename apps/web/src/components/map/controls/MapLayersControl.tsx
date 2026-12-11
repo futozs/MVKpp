@@ -107,7 +107,7 @@ export function MapLayersControl({
                     onClick={() => onSelectTileLayer(l.id)}
                     aria-pressed={on}
                     title={`${l.name}  ${l.note}`}
-                    className="group flex w-full flex-col items-center gap-1 rounded-lg p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="group flex w-full flex-col items-center gap-1 rounded-lg p-0.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <span
                       aria-hidden
@@ -187,7 +187,7 @@ function StopSetPicker({ value, watched, onChange }: { value: StopSet; watched: 
             title={m.id === "watched" ? `${watched} figyelt megálló` : m.id === "popular" ? "Ahol legalább 10 vonal vagy napi 400 indulás áll meg" : undefined}
             onClick={() => onChange(m.id)}
             className={cn(
-              "h-7 rounded-md px-1 text-[11.5px] font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40",
+              "h-7 rounded-md px-1 text-[11.5px] font-semibold transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-40",
               value === m.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground enabled:hover:bg-accent enabled:hover:text-foreground",
             )}
           >
@@ -232,7 +232,7 @@ function OfflinePack({ state, onStart }: { state: PackState | null; onStart: () 
           <button
             type="button"
             onClick={onStart}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-secondary px-2.5 text-[12px] font-semibold text-foreground transition-colors duration-fast hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-secondary px-2.5 text-[12px] font-semibold text-foreground transition-colors duration-fast hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
           >
             {status === "error" ? <RotateCw aria-hidden className="h-3.5 w-3.5" /> : null}
             {status === "error" ? "Folytatás" : "Letöltés"}

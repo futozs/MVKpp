@@ -49,7 +49,7 @@ function Countdown({ data, now }: { data: TokenData; now: number }) {
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <span className={cn("font-mono text-lg font-bold tabular-nums", TONE_TEXT[tone])}>{left == null ? "–" : left > 0 ? duration(left / 1000) : "lejárt"}</span>
-          <span className="text-[10.5px] uppercase tracking-[0.1em] text-muted-foreground">hátra</span>
+          <span className="text-[10.5px] uppercase tracking-widest text-muted-foreground">hátra</span>
         </div>
       </div>
       <KeyValue
@@ -129,7 +129,7 @@ function IngestDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenCha
       <Sheet>
         <DialogTitle className="text-base font-semibold">Token kézi betöltése</DialogTitle>
         <p className="mt-1 text-[13px] text-muted-foreground">Vészhelyzetre, ha nincs kéznél a Mac. A szerver csak akkor cseréli le a mostanit, ha ez később jár le.</p>
-        <textarea value={jwt} onChange={(e) => setJwt(e.target.value)} rows={5} placeholder="eyJ…" spellCheck={false} className="mt-4 w-full rounded-xl border border-input bg-background/60 p-3 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
+        <textarea value={jwt} onChange={(e) => setJwt(e.target.value)} rows={5} placeholder="eyJ…" spellCheck={false} className="mt-4 w-full rounded-xl border border-input bg-background/60 p-3 font-mono text-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40" />
         <Input value={inst} onChange={(e) => setInst(e.target.value)} placeholder="installation-id (nem kötelező)" className="mt-2 font-mono" />
         <div className="mt-4 flex justify-end">
           <Button variant="primary" busy={busy} disabled={!jwt.trim()} onClick={() => void submit()} icon={<Upload className="h-3.5 w-3.5" />}>

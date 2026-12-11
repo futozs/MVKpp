@@ -124,7 +124,7 @@ export function RideFixSheet({ legs, initial, onClose }: { legs: Ride[]; initial
               aria-selected={mode === m}
               onClick={() => setMode(m)}
               className={cn(
-                "min-w-0 rounded-xl border px-3 py-2 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                "min-w-0 rounded-xl border px-3 py-2 text-left transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
                 mode === m ? "border-primary/60 bg-primary/10" : "border-border hover:bg-accent",
               )}
             >

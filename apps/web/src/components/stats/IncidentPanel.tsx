@@ -49,7 +49,7 @@ export function IncidentPanel({ onOpenDisruptions }: { onOpenDisruptions?: () =>
             <button
               type="button"
               onClick={onOpenDisruptions}
-              className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-[11.5px] font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-[11.5px] font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               Mai zavarok
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -141,7 +141,7 @@ function CancellationBody({ data }: { data: CancellationsV3 }) {
           <button
             type="button"
             onClick={() => setShown((n) => n + PAGE * 4)}
-            className="mt-3 w-full rounded-lg border border-border py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="mt-3 w-full rounded-lg border border-border py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
           >
             Még {Math.min(PAGE * 4, rows.length - shown)} ({rows.length - shown} van hátra)
           </button>

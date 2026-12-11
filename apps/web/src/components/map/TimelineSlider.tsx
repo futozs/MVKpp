@@ -109,7 +109,7 @@ export function TimelineSlider({
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        className="group relative h-12 cursor-pointer touch-none select-none focus-visible:outline-none"
+        className="group relative h-12 cursor-pointer touch-none select-none focus-visible:outline-hidden"
       >
         <div className={cn("absolute inset-x-0 overflow-hidden rounded-full bg-muted", marks ? "top-[11px] h-2.5" : "top-[13px] h-1.5")}>
           {marks ? (

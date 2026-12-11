@@ -1,10 +1,6 @@
-// A postcss-import fűzi be a tokens.css-t a Tailwind ELŐTT (ahogy a Vite tette):
-// a Next a CSS @import-ot csak a PostCSS után oldaná fel, és akkor a tokens.css
-// `@layer base` blokkja `@tailwind base` nélkül maradna.
+// A Tailwind 4 maga fűzi be az @import-olt CSS-t és ad előtagokat (postcss-import, autoprefixer nem kell).
 export default {
   plugins: {
-    "postcss-import": {},
-    tailwindcss: {},
-    autoprefixer: {},
+    "@tailwindcss/postcss": {},
   },
 };

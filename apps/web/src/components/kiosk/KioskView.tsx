@@ -107,7 +107,7 @@ export function KioskView() {
   const restRows = Math.max(3, Math.min(9, Math.floor((colH / fontSize - 9.5) / 3.4)));
 
   return (
-    <div className={cn("flex h-[100dvh] w-full flex-col overflow-hidden bg-background text-foreground", idle && !picking && "cursor-none")}>
+    <div className={cn("flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground", idle && !picking && "cursor-none")}>
       <header className="flex shrink-0 items-center justify-between gap-4 px-[2vw]" style={{ height: topH }}>
         <div className="flex min-w-0 items-center gap-3">
           <span className="rounded-md bg-primary px-2 py-1 text-sm font-extrabold text-primary-foreground">MVK++</span>
@@ -133,7 +133,7 @@ export function KioskView() {
       <nav
         aria-label="Kijelző vezérlők"
         className={cn(
-          "fixed bottom-4 right-4 flex gap-2 rounded-xl border border-border bg-card/90 p-1.5 shadow-lg backdrop-blur transition-opacity duration-normal",
+          "fixed bottom-4 right-4 flex gap-2 rounded-xl border border-border bg-card/90 p-1.5 shadow-lg backdrop-blur-sm transition-opacity duration-normal",
           idle && !picking ? "pointer-events-none opacity-0" : "opacity-100",
         )}
       >

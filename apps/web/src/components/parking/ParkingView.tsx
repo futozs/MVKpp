@@ -167,7 +167,7 @@ const MODE_OPTIONS: { id: ParkingMode; label: string }[] = [
 ];
 
 const SEGMENT =
-  "rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:px-3";
+  "rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring sm:px-3";
 const segmentState = (on: boolean) =>
   on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground";
 
@@ -229,7 +229,7 @@ function Header({
             onClick={() => regional.set(!regional.on)}
             title="A Volán-buszok és a vonatok a megyei autóbusz-állomásokon és pályaudvarokon (a kocsiszín az MVK-é)"
             className={cn(
-              "inline-flex h-[38px] shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              "inline-flex h-[38px] shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
               regional.on ? "border-primary/50 bg-primary/10 text-foreground" : "border-border bg-muted/60 text-muted-foreground hover:text-foreground",
             )}
           >
@@ -247,7 +247,7 @@ function Header({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Rendszám vagy vonal"
             inputMode="search"
-            className="h-[38px] w-full rounded-lg border border-input bg-background pl-8 pr-3 font-mono text-[13px] placeholder:font-sans placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-[38px] w-full rounded-lg border border-input bg-background pl-8 pr-3 font-mono text-[13px] placeholder:font-sans placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </div>

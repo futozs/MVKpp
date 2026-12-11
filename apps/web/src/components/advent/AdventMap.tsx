@@ -277,7 +277,7 @@ export function AdventMap({
                         setLookId(l.id);
                         setLooksOpen(false);
                       }}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-[13px] font-medium hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                      className="flex w-full items-center justify-between px-3 py-2 text-left text-[13px] font-medium hover:bg-accent focus-visible:bg-accent focus-visible:outline-hidden"
                     >
                       {l.name}
                       {l.id === lookId ? <Check className="h-4 w-4 text-advent-gold" aria-hidden /> : null}

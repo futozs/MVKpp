@@ -67,7 +67,7 @@ export default async function LinePage({ params }: Props) {
             <a
               key={t.dir}
               href={`#irany-${t.dir}`}
-              className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium outline-none transition-colors hover:border-primary/50 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium outline-hidden transition-colors hover:border-primary/50 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
             >
               {directionTitle(t)}
             </a>
@@ -195,20 +195,20 @@ function StopStrip({ line, table, base, placeName }: { line: LineSummary; table:
         const name = placeName(s.id) ?? s.name;
         return (
           <li key={`${s.id}-${i}`} className="relative flex min-h-9 items-center gap-3 pl-7">
-            <span aria-hidden className="absolute left-[7px] top-0 h-full w-[3px] bg-[var(--line)] first:top-1/2" style={i === 0 ? { top: "50%", height: "50%" } : i === lastIndex ? { height: "50%" } : undefined} />
+            <span aria-hidden className="absolute left-[7px] top-0 h-full w-[3px] bg-(--line) first:top-1/2" style={i === 0 ? { top: "50%", height: "50%" } : i === lastIndex ? { height: "50%" } : undefined} />
             <span
               aria-hidden
               className={
                 terminal
-                  ? "absolute left-[2px] top-1/2 h-[13px] w-[13px] -translate-y-1/2 rounded-full border-[3px] border-[var(--line)] bg-foreground"
+                  ? "absolute left-[2px] top-1/2 h-[13px] w-[13px] -translate-y-1/2 rounded-full border-[3px] border-(--line) bg-foreground"
                   : variantOnly
-                    ? "absolute left-[4px] top-1/2 h-[9px] w-[9px] -translate-y-1/2 rounded-full border-2 border-dashed border-[var(--line)] bg-background"
-                    : "absolute left-[4px] top-1/2 h-[9px] w-[9px] -translate-y-1/2 rounded-full border-2 border-[var(--line)] bg-background"
+                    ? "absolute left-[4px] top-1/2 h-[9px] w-[9px] -translate-y-1/2 rounded-full border-2 border-dashed border-(--line) bg-background"
+                    : "absolute left-[4px] top-1/2 h-[9px] w-[9px] -translate-y-1/2 rounded-full border-2 border-(--line) bg-background"
               }
             />
             <Link
               href={stopPath(name)}
-              className={`min-w-0 flex-1 truncate rounded py-1.5 text-sm outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring ${terminal ? "font-bold" : variantOnly ? "text-muted-foreground" : ""}`}
+              className={`min-w-0 flex-1 truncate rounded py-1.5 text-sm outline-hidden transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring ${terminal ? "font-bold" : variantOnly ? "text-muted-foreground" : ""}`}
             >
               {s.name}
               {variantOnly && codes ? <span className="ml-1.5 font-mono text-[11px] font-bold text-primary">csak {codes}</span> : null}

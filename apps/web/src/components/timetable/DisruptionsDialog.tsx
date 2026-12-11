@@ -181,7 +181,7 @@ export function DisruptionsDialog({
                     aria-pressed={on}
                     className={cn(
                       "rounded-xl border px-2.5 py-2 text-left transition-colors",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                      "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
                       on ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-accent",
                     )}
                   >
@@ -207,7 +207,7 @@ export function DisruptionsDialog({
           ) : null}
 
           {routes.length > 1 ? (
-            <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
               <button
                 type="button"
                 onClick={() => setRoute(null)}
@@ -231,7 +231,7 @@ export function DisruptionsDialog({
             </div>
           ) : null}
 
-          <section aria-label="A közeled" className="mb-4 rounded-xl border border-early/30 bg-early/[0.06] px-3 py-2.5">
+          <section aria-label="A közeled" className="mb-4 rounded-xl border border-early/30 bg-early/6 px-3 py-2.5">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-early">
               <MapPin className="h-3.5 w-3.5" aria-hidden />
               {nearName ? `Itt, a(z) ${nearName} megállónál` : "A közeled"}
@@ -319,7 +319,7 @@ function TripRow({ t, at, onPick }: { t: DisruptionTrip; at?: DisruptionTrip["ne
       <button
         type="button"
         onClick={() => onPick(t)}
-        className="grid w-full grid-cols-[auto_3rem_minmax(0,1fr)] items-start gap-x-2.5 rounded-lg px-1.5 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="grid w-full grid-cols-[auto_3rem_minmax(0,1fr)] items-start gap-x-2.5 rounded-lg px-1.5 py-2 text-left hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
       >
         <RouteTile short={t.route} color={t.color} text={t.text} />
         <span className={cn("pt-0.5 font-mono text-sm font-bold tabular-nums", t.kind === "cancelled" && "line-through decoration-destructive/70 decoration-2")}>
@@ -361,7 +361,7 @@ function RiskRow({ t, onPick }: { t: AtRiskTrip; onPick: () => void }) {
       <button
         type="button"
         onClick={onPick}
-        className="grid w-full grid-cols-[auto_3rem_minmax(0,1fr)] items-start gap-x-2.5 rounded-lg px-1.5 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="grid w-full grid-cols-[auto_3rem_minmax(0,1fr)] items-start gap-x-2.5 rounded-lg px-1.5 py-2 text-left hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
       >
         <RouteTile short={t.route} color={t.color} text={t.text} />
         <span className="pt-0.5 font-mono text-sm font-bold tabular-nums">{t.near ? t.near.time : t.depTime}</span>

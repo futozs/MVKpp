@@ -79,7 +79,7 @@ export function LogsPage() {
           <select
             value={source}
             onChange={(e) => setSource(e.target.value)}
-            className="h-8 rounded-xl border border-border bg-background/60 px-2.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-8 rounded-xl border border-border bg-background/60 px-2.5 text-xs font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="naplóforrás"
           >
             {(data?.sources ?? [{ id: "worker", label: "worker (napló)" }]).map((s) => (
@@ -119,7 +119,7 @@ export function LogsPage() {
           role="log"
         >
           {shown.map((l) => (
-            <div key={`${l.source}-${l.seq}-${l.ts}`} className={cn("flex gap-2 whitespace-pre-wrap break-words", LEVEL_CLASS[l.level])}>
+            <div key={`${l.source}-${l.seq}-${l.ts}`} className={cn("flex gap-2 whitespace-pre-wrap wrap-break-word", LEVEL_CLASS[l.level])}>
               <span className="shrink-0 select-none text-muted-foreground/50">{clock(l.ts)}</span>
               <span className={cn("shrink-0", l.level === "info" ? "text-signal-600" : "")}>[{l.tag}]</span>
               <span className={cn("min-w-0", l.level === "info" && "text-foreground/85")}>{l.msg}</span>

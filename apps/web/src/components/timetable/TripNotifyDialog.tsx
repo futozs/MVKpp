@@ -149,7 +149,7 @@ export function TripNotifyDialog({
 
         <div className="space-y-4 py-1">
           <div className="space-y-1.5">
-            <Label htmlFor="trip-notify-threshold">
+            <Label htmlFor="trip-notify-threshold" className="block leading-6">
               {isDeparture
                 ? "Riasztás ennyi perccel indulás előtt"
                 : "Riasztás ennyi perccel érkezés előtt"}

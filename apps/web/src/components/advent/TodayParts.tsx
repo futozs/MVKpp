@@ -9,7 +9,7 @@ import { delayTone, hm, km, signedMin, TRIP_LABEL } from "./adventText";
 export function DeparturePills({ day, selected, onSelect }: { day: PublicDay; selected: string | null; onSelect: (key: string | null) => void }) {
   const next = day.trips.find((t) => ["upcoming", "due", "late_dep", "not_departed"].includes(t.verdict));
   return (
-    <ul className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" aria-label="A nap indulásai">
+    <ul className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 scrollbar-none sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" aria-label="A nap indulásai">
       {day.trips.map((t) => {
         const bad = t.verdict === "missed" || t.verdict === "not_departed" || t.verdict === "cancelled";
         const running = t.verdict === "running";
@@ -23,7 +23,7 @@ export function DeparturePills({ day, selected, onSelect }: { day: PublicDay; se
               onClick={() => onSelect(selected === t.key ? null : t.key)}
               aria-pressed={selected === t.key}
               className={cn(
-                "flex h-11 flex-col items-start justify-center rounded-lg border px-2.5 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex h-11 flex-col items-start justify-center rounded-lg border px-2.5 text-left transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                 running
                   ? "border-advent-gold bg-advent-gold/15"
                   : done
@@ -127,7 +127,7 @@ export function TripList({ day, season, open, onOpen }: { day: PublicDay; season
             type="button"
             onClick={() => onOpen(open === t.key ? null : t.key)}
             aria-expanded={open === t.key}
-            className="grid w-full grid-cols-[3.25rem_1fr_auto_1rem] items-center gap-2 px-3 py-2 text-left hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none"
+            className="grid w-full grid-cols-[3.25rem_1fr_auto_1rem] items-center gap-2 px-3 py-2 text-left hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-hidden"
           >
             <span className="font-mono text-[14px] font-bold tabular-nums">{hm(t.sched.dep)}</span>
             <span className="min-w-0">
@@ -220,11 +220,11 @@ export function IncidentLog({ incidents, onSelect }: { incidents: AdventIncident
               onClick={() => onSelect(i)}
               title="Visszajátszás innen"
               className={cn(
-                "flex w-full items-start gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex w-full items-start gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                 i.severity === "bad"
-                  ? "border-late/45 bg-late/[0.07] hover:bg-late/[0.12]"
+                  ? "border-late/45 bg-late/[0.07] hover:bg-late/12"
                   : i.severity === "warn"
-                    ? "border-nosignal/35 bg-nosignal/[0.06] hover:bg-nosignal/[0.11]"
+                    ? "border-nosignal/35 bg-nosignal/6 hover:bg-nosignal/11"
                     : "border-border bg-card hover:bg-accent/60",
               )}
             >

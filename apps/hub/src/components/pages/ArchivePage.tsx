@@ -51,7 +51,7 @@ export function ArchivePage() {
             <select
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
-              className="h-9 rounded-lg border border-border bg-background px-3 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="h-9 rounded-lg border border-border bg-background px-3 text-[13px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
               aria-label="Év"
             >
               {years.map((y) => (

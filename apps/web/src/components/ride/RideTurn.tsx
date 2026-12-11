@@ -97,7 +97,7 @@ export function TurnCard({ turn, plan, cont, onAlight }: { turn: RideTurn; plan:
   const late = next ? Math.max(0, now - next.depTs) : 0;
 
   return (
-    <div className="mx-4 mb-3 rounded-xl border border-primary/40 bg-primary/[0.08] px-3 py-2.5">
+    <div className="mx-4 mb-3 rounded-xl border border-primary/40 bg-primary/8 px-3 py-2.5">
       <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-primary">
         <Repeat className="h-3.5 w-3.5" aria-hidden /> Körbeutazás · {turn.terminusName}
       </p>

@@ -92,7 +92,7 @@ export function CameraControl({ liveRef }: { liveRef: RefObject<LiveMapHandle | 
         onPointerUp={onUp}
         onPointerCancel={onUp}
         onKeyDown={onKey}
-        className="relative h-[46px] w-[46px] cursor-grab touch-none select-none rounded-full border border-border bg-background/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:cursor-grabbing"
+        className="relative h-[46px] w-[46px] cursor-grab touch-none select-none rounded-full border border-border bg-background/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary active:cursor-grabbing"
       >
         <svg viewBox="-23 -23 46 46" className="absolute inset-0 h-full w-full" style={{ transform: `rotate(${north}deg)` }} aria-hidden>
           {Array.from({ length: 12 }, (_, i) => (

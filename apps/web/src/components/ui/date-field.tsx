@@ -145,7 +145,7 @@ export function DateField({
         aria-expanded={open}
         {...aria}
         className={cn(
-          "flex h-9 items-center gap-1.5 rounded-md border border-input bg-transparent px-3 text-sm font-semibold tabular-nums text-foreground shadow-sm transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "flex h-9 items-center gap-1.5 rounded-md border border-input bg-transparent px-3 text-sm font-semibold tabular-nums text-foreground shadow-sm transition-colors hover:border-primary/50 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
           className,
         )}
       >

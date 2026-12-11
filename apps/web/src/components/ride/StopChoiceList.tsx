@@ -62,7 +62,7 @@ export function StopChoiceList({
               aria-pressed={on}
               onClick={() => onPick(s.idx)}
               className={cn(
-                "grid w-full grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors duration-fast hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                "grid w-full grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors duration-fast hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
                 on && "bg-primary/10 ring-1 ring-primary/45 hover:bg-primary/15",
               )}
             >

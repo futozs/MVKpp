@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fleetTypeOf, fleetTypeText } from "@mvk/core/transit/fleetTypes";
+import { fleetTypeOf, fleetTypeText, type FleetBody } from "@mvk/core/transit/fleetTypes";
 import { ChevronDown, ChevronLeft, ChevronRight, Crosshair, Gauge } from "lucide-react";
 import {
   fmtClock,
@@ -10,6 +10,7 @@ import {
   statsApi,
   type TrackPoint,
   type VehicleDetail,
+  type VehicleListItem,
   type VehicleRun,
 } from "@/services/statsApi";
 import {
@@ -33,6 +34,64 @@ type RouteLabel = (routeShort: string) => string;
 const KIND_SUB: Record<string, string | undefined> = { TRAM: "villamos", COACH: "Volán", RAIL: "vonat" };
 
 const FAST_DMS = 100;
+
+const BODY_ORDER: Record<FleetBody, number> = { tram: 0, articulated: 1, solo: 2, midi: 3 };
+
+type PickerGroup = { id: string; label: string; sub?: string; open?: boolean };
+
+/**
+ * A választó csoportjai: kedvencek, az MVK típusai (villamos, csuklós, szóló,
+ * midi, azon belül az újabb elöl), a típus nélküli MVK-kocsik, majd a Volán és a vonatok.
+ */
+function vehicleGroups(vehicles: VehicleListItem[], isFavorite: (id: string) => boolean) {
+  const types = new Map<string, { group: PickerGroup; body: FleetBody | null; years: Set<string> }>();
+  const items: { id: string; label: string; sub?: string; search: string; group: string }[] = [];
+  const extra = new Set<string>();
+
+  const sorted = [...vehicles].sort((a, b) => {
+    const na = Number(a.vehicle_id);
+    const nb = Number(b.vehicle_id);
+    return Number.isNaN(na) || Number.isNaN(nb) ? a.vehicle_id.localeCompare(b.vehicle_id) : na - nb;
+  });
+  for (const v of sorted) {
+    const base = {
+      id: v.vehicle_id,
+      label: displayVehicleId(v.vehicle_id),
+      sub: v.plate ? plateText(v.plate) : KIND_SUB[v.kind],
+      search: `${v.vehicle_id} ${v.plate ?? ""}`,
+    };
+    if (isFavorite(v.vehicle_id)) {
+      items.push({ ...base, group: "fav" });
+      extra.add("fav");
+    }
+    const regional = isRegionalId(v.vehicle_id);
+    const t = regional ? null : fleetTypeOf(v.vehicle_id);
+    let group: string;
+    if (regional) group = v.kind === "RAIL" ? "rail" : "coach";
+    else if (t?.model) {
+      group = `type:${t.model}`;
+      const entry = types.get(group) ?? { group: { id: group, label: t.model, sub: fleetTypeText(t) }, body: t.body, years: new Set() };
+      if (t.year) entry.years.add(t.year);
+      types.set(group, entry);
+    } else group = "other";
+    if (!group.startsWith("type:")) extra.add(group);
+    // a típust a csoport fejléce mutatja, a pillen elég a rendszám
+    items.push({ ...base, sub: t ? (v.plate ? plateText(v.plate) : undefined) : base.sub, group });
+  }
+
+  const typeGroups = [...types.values()]
+    .sort((a, b) => (a.body ? BODY_ORDER[a.body] : 9) - (b.body ? BODY_ORDER[b.body] : 9) || Math.max(...[...b.years].map(parseInt)) - Math.max(...[...a.years].map(parseInt)))
+    .map(({ group, years }) => ({ ...group, sub: [...years].sort().join(", ") + (group.sub ? ` · ${group.sub}` : "") }));
+
+  const groups: PickerGroup[] = [
+    ...(extra.has("fav") ? [{ id: "fav", label: "Kedvencek", open: true }] : []),
+    ...typeGroups,
+    ...(extra.has("other") ? [{ id: "other", label: "Egyéb MVK-járművek", sub: "a pályaszámhoz nincs típusadat" }] : []),
+    ...(extra.has("coach") ? [{ id: "coach", label: "Volán-buszok" }] : []),
+    ...(extra.has("rail") ? [{ id: "rail", label: "Vonatok" }] : []),
+  ];
+  return { items, groups };
+}
 
 function TrackTrace({ track }: { track: TrackPoint[] }) {
   const { ref, width } = useMeasure<HTMLDivElement>();
@@ -278,22 +337,9 @@ export function VehiclePanel({
               placeholder={modesKey.includes("coach") || modesKey.includes("rail") ? "Rendszám vagy pályaszám, pl. 1641, LWA387" : "Rendszám, pl. 1641"}
               value={vehicleId}
               onChange={setVehicleId}
-              items={[...d.vehicles]
-                .sort((a, b) => {
-                  const fa = isFavoriteVehicle(a.vehicle_id) ? 0 : 1;
-                  const fb = isFavoriteVehicle(b.vehicle_id) ? 0 : 1;
-                  // a kedvencek után az MVK flottája, majd a Volán és a vonatok
-                  return fa - fb || Number(isRegionalId(a.vehicle_id)) - Number(isRegionalId(b.vehicle_id));
-                })
-                .map((v) => ({
-                  id: v.vehicle_id,
-                  label: displayVehicleId(v.vehicle_id),
-                  sub: v.plate ? plateText(v.plate) : KIND_SUB[v.kind],
-                  search: `${v.vehicle_id} ${v.plate ?? ""}`,
-                }))}
+              {...vehicleGroups(d.vehicles, isFavoriteVehicle)}
               isFavorite={isFavoriteVehicle}
               onToggleFavorite={toggleFavoriteVehicle}
-              limit={16}
             />
           </div>
         )}
@@ -316,7 +362,7 @@ export function VehiclePanel({
               <label className="relative">
                 <span className="sr-only">Nap választása</span>
                 <select
-                  className="min-w-40 appearance-none rounded-md border border-border bg-background px-3 py-2 text-center text-sm font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="min-w-40 appearance-none rounded-md border border-border bg-background px-3 py-2 text-center text-sm font-semibold tabular-nums focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                   value={shownDate ?? ""}
                   onChange={(e) => setDate(e.target.value)}
                   disabled={!days.length}
@@ -428,7 +474,7 @@ export function VehiclePanel({
 
                   {d.runs.length ? (
                     <details className="group rounded-xl border border-border bg-card">
-                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 text-sm font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
                         Menetek táblázatban
                         <span className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
                           {d.runs.length} menet
@@ -436,7 +482,7 @@ export function VehiclePanel({
                         </span>
                       </summary>
                       <div className="overflow-x-auto px-2 pb-3 sm:px-4">
-                        <table className="w-full min-w-[34rem] text-xs">
+                        <table className="w-full min-w-136 text-xs">
                           <thead>
                             <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
                               <th className="px-2 py-2 font-semibold">Vonal</th>

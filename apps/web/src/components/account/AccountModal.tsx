@@ -192,7 +192,7 @@ export function AccountModal({ isOpen, onClose }: AccountModalProps) {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <label className="block text-[11px] font-semibold uppercase leading-6 tracking-wide text-muted-foreground">
                   E-mail cím
                 </label>
                 <Input

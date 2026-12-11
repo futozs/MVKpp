@@ -44,7 +44,7 @@ export function RoutePicker({
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           className={cn(
-            "flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
             value.length ? "border-primary/60 bg-primary/12" : "border-border text-muted-foreground hover:text-foreground",
           )}
         >
@@ -54,12 +54,12 @@ export function RoutePicker({
         {value.length ? (
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             {value.map((s) => (
-              <button key={s} type="button" onClick={() => toggle(s)} aria-label={`${s} kivétele`} className="group flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <button key={s} type="button" onClick={() => toggle(s)} aria-label={`${s} kivétele`} className="group flex items-center rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                 <RouteTile short={s} color={byShort.get(s)?.color} text={byShort.get(s)?.text} size="sm" />
                 <X className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground" aria-hidden />
               </button>
             ))}
-            <button type="button" onClick={() => onChange([])} className="h-7 rounded-md px-1.5 text-[11.5px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <button type="button" onClick={() => onChange([])} className="h-7 rounded-md px-1.5 text-[11.5px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
               minden vonal
             </button>
           </div>
@@ -69,7 +69,7 @@ export function RoutePicker({
         <div className="mt-2 rounded-xl border border-border bg-card p-2.5">
           <label className="flex h-9 items-center gap-2 rounded-lg border border-border bg-background px-2.5">
             <Search className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Vonal vagy végállomás" aria-label="Vonal keresése" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Vonal vagy végállomás" aria-label="Vonal keresése" className="min-w-0 flex-1 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground" />
           </label>
           <div className="mt-2 flex max-h-52 flex-wrap gap-1.5 overflow-y-auto" role="group" aria-label="Vonalak">
             {shown.map((r) => {
@@ -81,7 +81,7 @@ export function RoutePicker({
                   onClick={() => toggle(r.short)}
                   aria-pressed={on}
                   title={r.long}
-                  className={cn("rounded-lg p-0.5 transition-opacity duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "ring-2 ring-primary" : value.length ? "opacity-55 hover:opacity-100" : "")}
+                  className={cn("rounded-lg p-0.5 transition-opacity duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring", on ? "ring-2 ring-primary" : value.length ? "opacity-55 hover:opacity-100" : "")}
                 >
                   <RouteTile short={r.short} color={r.color} text={r.text} />
                 </button>

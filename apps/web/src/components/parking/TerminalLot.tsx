@@ -89,8 +89,8 @@ export function ParkedTile({ v, ctx }: { v: ParkedVehicle; ctx: LotContext }) {
       type="button"
       onClick={() => ctx.onSelect(v.id)}
       className={cn(
-        "group flex w-full flex-col gap-1.5 rounded-xl border bg-card px-2.5 pb-2 pt-2 text-left shadow-xs transition-[border-color,transform,box-shadow] duration-fast",
-        "hover:-translate-y-px hover:border-park/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "group flex w-full flex-col gap-1.5 rounded-xl border bg-card px-2.5 pb-2 pt-2 text-left shadow-xs transition-[border-color,transform,translate,scale,rotate,box-shadow] duration-fast",
+        "hover:-translate-y-px hover:border-park/50 hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
         v.next?.certain ? "border-primary/40" : "border-border",
       )}
     >

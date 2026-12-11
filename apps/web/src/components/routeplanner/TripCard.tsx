@@ -134,7 +134,7 @@ export function TripCard({ plan, trip, defaultOpen = false }: Props) {
         onClick={() => setIsOpen((v) => !v)}
         aria-expanded={isOpen}
         aria-controls={bodyId}
-        className="block w-full space-y-2 p-4 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+        className="block w-full space-y-2 p-4 text-left focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <div className="flex items-baseline justify-between gap-3">
           <p className="font-mono text-lg font-bold tabular-nums tracking-tight sm:text-xl">

@@ -121,7 +121,7 @@ function DesktopNav({ activeTab, setActiveTab }: DesktopNavProps) {
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "relative flex h-full items-center gap-1.5 whitespace-nowrap rounded-md px-[7px] text-xs font-semibold transition-colors duration-fast lg:px-3 lg:text-[13px]",
-                  "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                  "outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                   isActive
                     ? "text-primary-foreground"
                     : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -167,7 +167,7 @@ function DesktopNav({ activeTab, setActiveTab }: DesktopNavProps) {
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "relative flex h-full items-center gap-1 whitespace-nowrap rounded-md px-[7px] text-xs font-semibold transition-colors duration-fast lg:px-3 lg:text-[13px]",
-                    "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                    "outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                     isActive ? "text-primary-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
                     isOpen && !isActive && "bg-accent/60 text-foreground",
                   )}

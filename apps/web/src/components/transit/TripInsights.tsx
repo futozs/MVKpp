@@ -81,7 +81,7 @@ export function CatchLine({
           title={alertOn ? "Szólok, amikor indulni kell  koppints a kikapcsoláshoz" : "Szólj, amikor indulnom kell (a sétával együtt számolva)"}
           className={cn(
             "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold transition-colors",
-            "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+            "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
             alertOn ? "bg-current/0 underline decoration-dotted underline-offset-2" : "hover:bg-foreground/10",
           )}
         >

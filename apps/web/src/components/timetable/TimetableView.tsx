@@ -433,7 +433,7 @@ export function TimetableView({
                   aria-pressed={activeGroup === g.id}
                   className={cn(
                     "rounded-md py-1.5 text-[11px] font-semibold transition-colors duration-fast",
-                    "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                    "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
                     activeGroup === g.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground",
                   )}
                 >
@@ -456,7 +456,7 @@ export function TimetableView({
               title="Mai zavarok: törölt és lerobbant menetek"
               className={cn(
                 "flex h-[34px] flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors",
-                "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
                 todayCancelled > 0
                   ? "border-destructive/40 bg-destructive/[0.07] text-foreground hover:bg-destructive/12"
                   : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -517,7 +517,7 @@ export function TimetableView({
                             aria-pressed={isActive}
                             className={cn(
                               "flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors duration-fast",
-                              "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                              "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
                               isActive ? "bg-primary/10" : "hover:bg-accent",
                             )}
                           >
@@ -566,7 +566,7 @@ export function TimetableView({
                         aria-pressed={isActive}
                         className={cn(
                           "flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors duration-fast",
-                          "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                          "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
                           isActive ? "bg-primary/10" : "hover:bg-accent",
                           tripsToday === 0 && !isActive && "opacity-55",
                         )}
@@ -714,7 +714,7 @@ export function TimetableView({
                       aria-pressed={isOn}
                       className={cn(
                         "inline-flex min-w-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all duration-fast",
-                        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                        "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
                         isOn
                           ? "border-primary bg-primary text-primary-foreground shadow-sm"
                           : "border-border bg-secondary text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -743,7 +743,7 @@ export function TimetableView({
                     title="Mit jelentenek a pöttyök?"
                     className={cn(
                       "inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg border transition-colors duration-fast",
-                      "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                      "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
                       legendOpen ? "border-primary/60 bg-primary/12 text-primary" : "border-border bg-secondary text-muted-foreground hover:text-foreground",
                     )}
                   >

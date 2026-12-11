@@ -51,7 +51,7 @@ export function ModeChips({ mode, onChange }: { mode: Mode; onChange: (m: Mode) 
           aria-pressed={mode === m.id}
           onClick={() => onChange(m.id)}
           className={cn(
-            "h-8 rounded-full border px-3 text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "h-8 rounded-full border px-3 text-xs font-semibold transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
             mode === m.id ? "border-primary/60 bg-primary/12 text-foreground" : "border-border text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground",
           )}
         >
@@ -74,7 +74,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, c
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
           className={cn(
-            "flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
             value === o.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -113,12 +113,12 @@ export function RankList({
 
   return (
     <section aria-label="Járművek késés szerint" className="min-w-0">
-      <div className="sticky top-0 z-bar flex flex-wrap items-center gap-2 bg-background/95 pb-2 pt-1 backdrop-blur">
+      <div className="sticky top-0 z-bar flex flex-wrap items-center gap-2 bg-background/95 pb-2 pt-1 backdrop-blur-sm">
         <Segmented
           label="Rangsor"
           value={sort}
           onChange={setSort}
-          className="min-w-[15rem] flex-1"
+          className="min-w-60 flex-1"
           options={SORTS.map((s) => ({ id: s.id, label: s.label, count: counts[s.id], tone: s.id === "late" ? "text-late" : s.id === "early" ? "text-early" : undefined }))}
         />
         <ModeChips mode={mode} onChange={onMode} />
@@ -180,7 +180,7 @@ function FleetRow({
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={detailId}
-        className="relative grid w-full grid-cols-[1.25rem_auto_minmax(0,1fr)_auto] items-start gap-x-2.5 px-3 pb-2.5 pt-2.5 text-left hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="relative grid w-full grid-cols-[1.25rem_auto_minmax(0,1fr)_auto] items-start gap-x-2.5 px-3 pb-2.5 pt-2.5 text-left hover:bg-accent/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <span className="pt-[5px] text-right font-mono text-[11px] font-bold tabular-nums text-muted-foreground">{rank}</span>
         <RouteTile short={v.route} color={v.color} text={v.text} className="mt-px" />
@@ -202,7 +202,7 @@ function FleetRow({
             </span>
           ) : null}
         </span>
-        <span className="flex min-w-[2.75rem] flex-col items-end">
+        <span className="flex min-w-11 flex-col items-end">
           {late || early ? (
             <>
               <span className={cn("text-[20px] font-extrabold leading-none tracking-tight tabular-nums", tone)}>{minutesText(v.delayS).replace(" perc", "")}</span>

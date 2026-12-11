@@ -127,7 +127,7 @@ export function MapTimeline({ liveRef, routes, filters, onExit, onInsetChange, o
     <section
       ref={barRef}
       aria-label="Idővonal"
-      className="absolute inset-x-3 bottom-3 z-overlay mx-auto max-w-[880px] md:mb-[env(safe-area-inset-bottom)] rounded-2xl border border-border bg-card/95 p-3 shadow-2xl backdrop-blur-sm"
+      className="absolute inset-x-3 bottom-3 z-overlay mx-auto max-w-[880px] md:mb-[env(safe-area-inset-bottom)] rounded-2xl border border-border bg-card/95 p-3 shadow-2xl backdrop-blur-xs"
     >
       {body}
     </section>
@@ -357,7 +357,7 @@ function TimelinePlayer({ days, wide, liveRef, routes, filters, onExit, onFocus 
           aria-pressed={speed === s}
           className={cn(
             "min-w-[38px] rounded-md px-1.5 font-mono text-xs font-semibold tabular-nums transition-colors duration-fast",
-            "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+            "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
             speed === s
               ? "bg-primary text-primary-foreground shadow-sm"
               : "text-muted-foreground hover:bg-accent hover:text-foreground",

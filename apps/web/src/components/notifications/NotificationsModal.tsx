@@ -217,7 +217,7 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
             {settings.dnd.enabled ? (
               <div className="flex items-center gap-2">
                 <div className="flex-1 space-y-1">
-                  <span className="text-[11px] text-muted-foreground">Ettől</span>
+                  <span className="block text-[11px] leading-6 text-muted-foreground">Ettől</span>
                   <TimeField
                     value={minToTime(settings.dnd.startMin)}
                     onChange={(next) =>
@@ -231,7 +231,7 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
                   />
                 </div>
                 <div className="flex-1 space-y-1">
-                  <span className="text-[11px] text-muted-foreground">Eddig</span>
+                  <span className="block text-[11px] leading-6 text-muted-foreground">Eddig</span>
                   <TimeField
                     value={minToTime(settings.dnd.endMin)}
                     onChange={(next) =>
@@ -282,7 +282,7 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
                           <div className="space-y-1">
                             <Label
                               htmlFor={`edit-threshold-${w.stopId}`}
-                              className="text-[11px]"
+                              className="block text-[11px] leading-6"
                             >
                               Percen belül
                             </Label>
@@ -300,7 +300,7 @@ export function NotificationsModal({ isOpen, onClose }: NotificationsModalProps)
                           <div className="min-w-0 flex-1 space-y-1">
                             <Label
                               htmlFor={`edit-routes-${w.stopId}`}
-                              className="text-[11px]"
+                              className="block text-[11px] leading-6"
                             >
                               Járatok (üres = bármelyik)
                             </Label>

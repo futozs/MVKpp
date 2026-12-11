@@ -115,7 +115,7 @@ export function LineStrip({
               onClick={() => onSelect(i)}
               aria-label={`${s.name}${isNext ? ", a következő megálló" : ""}`}
               aria-pressed={isSel}
-              className="group absolute top-0 flex h-8 w-5 -translate-x-1/2 items-start justify-center pt-[9px] focus-visible:outline-none"
+              className="group absolute top-0 flex h-8 w-5 -translate-x-1/2 items-start justify-center pt-[9px] focus-visible:outline-hidden"
               style={{ left: left(geo.x[i]) }}
             >
               <span

@@ -100,7 +100,7 @@ export function FilterPanel({
         aria-hidden={!open}
         inert={!open}
         className={cn(
-          "absolute z-drawer flex flex-col overflow-hidden border-border bg-card shadow-2xl transition-[transform,opacity] duration-normal ease-out",
+          "absolute z-drawer flex flex-col overflow-hidden border-border bg-card shadow-2xl transition-[transform,translate,scale,rotate,opacity] duration-normal ease-out",
           // telefonon bal oldali fiók, asztalon a térkép fölött lebegő kártya (nem szűkíti a térképet)
           "inset-y-0 left-0 w-[88%] max-w-[360px] border-r",
           "md:inset-y-3 md:left-3 md:w-[360px] md:rounded-2xl md:border",
@@ -140,7 +140,7 @@ export function FilterPanel({
               onClick={() => setTab(id)}
               className={cn(
                 "flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors duration-fast",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
                 tab === id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >
@@ -177,7 +177,7 @@ export function FilterPanel({
             </Section>
 
             <Section title="Kiemelt járművek" aside={filters.watch.length ? <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{filters.watch.length}/{MAX_WATCHED}</span> : undefined}>
-              <p className="-mt-1 text-[11.5px] text-muted-foreground">Csak ezek a rendszámok látszanak  a többi szűrőtől függetlenül.</p>
+              <p className="text-[11.5px] text-muted-foreground">Csak ezek a rendszámok látszanak  a többi szűrőtől függetlenül.</p>
               <form
                 className="flex items-center gap-2"
                 onSubmit={(e) => {
@@ -193,7 +193,7 @@ export function FilterPanel({
                   enterKeyHint="done"
                   placeholder="Rendszám vagy vonatszám, pl. 1641"
                   aria-label="Kiemelendő jármű rendszáma"
-                  className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                 />
                 <Button type="submit" size="icon" className="h-10 w-10 shrink-0" disabled={!typedId || filters.watch.length >= MAX_WATCHED} aria-label="Kiemelés">
                   <Plus />
@@ -299,7 +299,7 @@ export function FilterPanel({
                     aria-pressed={filters.nearMeKm === o.value}
                     className={cn(
                       "rounded-md py-1.5 text-xs font-semibold transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-40",
-                      "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                      "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
                       filters.nearMeKm === o.value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground",
                     )}
                   >
@@ -390,7 +390,7 @@ function Segmented<T extends string>({ label, value, onChange, options }: { labe
             aria-pressed={value === o.id}
             className={cn(
               "rounded-md py-1.5 text-xs font-semibold transition-colors duration-fast",
-              "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
               value === o.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
@@ -427,7 +427,7 @@ function ChipRow({ label, items, selected, onToggle }: { label: string; items: {
             onClick={() => onToggle(it.id)}
             className={cn(
               "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors duration-fast",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
               on ? "border-primary/40 bg-primary text-primary-foreground shadow-sm" : "border-border bg-muted/60 text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >

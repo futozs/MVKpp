@@ -56,7 +56,7 @@ function DayCell({ day, today, selected, onSelect }: { day: SeasonDay; today: bo
       aria-label={`${shortDate(day.iso)}, ${v.label}${day.planned && !future ? `, ${done} / ${day.planned} menet` : ""}${day.note ? `, ${day.note}` : ""}`}
       aria-pressed={selected}
       className={cn(
-        "relative flex h-10 w-full flex-col items-center justify-center rounded-md border text-[12px] font-bold tabular-nums transition-transform duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:hover:scale-105 disabled:cursor-default",
+        "relative flex h-10 w-full flex-col items-center justify-center rounded-md border text-[12px] font-bold tabular-nums transition-transform duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring enabled:hover:scale-105 disabled:cursor-default",
         v.cell,
         selected && "ring-2 ring-foreground",
       )}
@@ -169,7 +169,7 @@ export function SeasonTotals({ summary, season, onDay }: { summary: SeasonSummar
               <button
                 type="button"
                 onClick={() => x.iso && onDay(x.iso)}
-                className="flex w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none"
+                className="flex w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-hidden"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-semibold">{x.label}</span>
@@ -221,7 +221,7 @@ export function SeasonStops({ summary, season }: { summary: SeasonSummary; seaso
               {(["out", "back"] as const).map((dir) => {
                 const r = row(dir, i);
                 return (
-                  <td key={dir} className={cn("w-[6.5rem] py-1 text-right", dir === "back" && "pr-3")}>
+                  <td key={dir} className={cn("w-26 py-1 text-right", dir === "back" && "pr-3")}>
                     {r && r.avgDelayS != null ? (
                       <span className="inline-flex items-baseline gap-1.5">
                         <span className={cn("font-mono font-semibold tabular-nums", delayTone(r.avgDelayS))}>{signedMin(r.avgDelayS)}</span>

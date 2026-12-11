@@ -59,7 +59,7 @@ function Alerts({ alerts }: { alerts: Alert[] }) {
             <Link
               href={a.href}
               className={cn(
-                "group flex items-start gap-3 rounded-2xl border bg-card px-4 py-3 transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "group flex items-start gap-3 rounded-2xl border bg-card px-4 py-3 transition-colors hover:bg-accent/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                 a.severity === "crit" ? "border-late/40" : a.severity === "warn" ? "border-nosignal/30" : "border-border",
               )}
             >

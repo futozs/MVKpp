@@ -254,7 +254,7 @@ export function BlockChart({ lookup, kind, query, onSelect }: { lookup: RouteLoo
             </div>
           ))}
           {/* most-vonal */}
-          {data.now != null ? <div className="pointer-events-none absolute bottom-0 top-7 z-[5] w-0.5 bg-primary/80" style={{ left: LEFT_W + x(data.now) }} /> : null}
+          {data.now != null ? <div className="pointer-events-none absolute bottom-0 top-7 z-5 w-0.5 bg-primary/80" style={{ left: LEFT_W + x(data.now) }} /> : null}
         </div>
         {!rows.length ? <p className="px-4 py-8 text-center text-sm text-muted-foreground">{data.vehicles.length ? "Nincs ilyen jármű." : "Erről a napról nincs adat."}</p> : null}
       </div>
@@ -267,7 +267,7 @@ function GroupHeader({ route, count, lookup, width }: { route: string; count: nu
   const r = lookup(route);
   return (
     <div className="flex h-7 items-center border-b border-border bg-muted/40" style={{ width: width + LEFT_W }}>
-      <div className="sticky left-0 z-10 flex h-full items-center gap-2 bg-muted/90 px-2 backdrop-blur" style={{ minWidth: LEFT_W }}>
+      <div className="sticky left-0 z-10 flex h-full items-center gap-2 bg-muted/90 px-2 backdrop-blur-sm" style={{ minWidth: LEFT_W }}>
         <span
           className="flex h-[18px] min-w-[26px] items-center justify-center rounded-[5px] px-1 font-mono text-[11px] font-bold leading-none"
           style={{ background: hex(r?.color, "3A4A44"), color: hex(r?.text, "FFFFFF") }}

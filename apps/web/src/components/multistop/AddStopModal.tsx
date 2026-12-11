@@ -154,7 +154,7 @@ export function AddStopModal({
                   }}
                   className={cn(
                     "flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors duration-fast",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                    "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
                     tab === t.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground",
                   )}
                 >
@@ -215,7 +215,7 @@ export function AddStopModal({
                           aria-pressed={selected}
                           className={cn(
                             "flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50",
-                            "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                            "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
                             selected ? "bg-primary/10" : "hover:bg-accent",
                           )}
                         >
@@ -318,7 +318,7 @@ function TrainTab({
                       type="button"
                       disabled={full}
                       onClick={() => onToggleTrain?.(h.no)}
-                      className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors duration-fast hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors duration-fast hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                     >
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                         <TrainFront className="h-4 w-4" />

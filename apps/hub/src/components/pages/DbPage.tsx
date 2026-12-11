@@ -57,7 +57,7 @@ function Queries() {
                 megszakít
               </Button>
             </div>
-            <pre className="mt-1.5 max-h-24 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-background/60 p-2 font-mono text-[11px] text-muted-foreground">{q.query}</pre>
+            <pre className="mt-1.5 max-h-24 overflow-auto whitespace-pre-wrap wrap-break-word rounded-lg bg-background/60 p-2 font-mono text-[11px] text-muted-foreground">{q.query}</pre>
           </li>
         ))}
       </ul>

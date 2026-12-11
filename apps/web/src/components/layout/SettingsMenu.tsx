@@ -145,7 +145,7 @@ function StopMergeRow() {
             aria-checked={merge === m.id}
             onClick={() => setMerge(m.id)}
             className={cn(
-              "h-7 rounded-md px-1 text-[11px] font-semibold leading-tight transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              "h-7 rounded-md px-1 text-[11px] font-semibold leading-tight transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
               merge === m.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >

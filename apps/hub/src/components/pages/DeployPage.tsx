@@ -164,7 +164,7 @@ export function DeployPage() {
                   key={s}
                   aria-pressed={on}
                   onClick={() => setServices((prev) => (on ? prev.filter((x) => x !== s) : [...prev, s]))}
-                  className={cn("rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on ? "border-signal-700 bg-accent" : "border-border bg-background/40 opacity-70 hover:opacity-100")}
+                  className={cn("rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring", on ? "border-signal-700 bg-accent" : "border-border bg-background/40 opacity-70 hover:opacity-100")}
                 >
                   <div className="text-[13px] font-semibold">{s}</div>
                   <div className="text-[11px] text-muted-foreground">{SERVICE_HINT[s]}</div>

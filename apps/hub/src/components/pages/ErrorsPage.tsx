@@ -68,7 +68,7 @@ function ErrorDetail({ row, refresh }: { row: ErrorRow; refresh: string[] }) {
       {isLoading ? <Loading /> : !data ? <ErrorNote error={error} /> : null}
       {data ? (
         <>
-          <p className="whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed">{data.message}</p>
+          <p className="whitespace-pre-wrap wrap-break-word font-mono text-[12px] leading-relaxed">{data.message}</p>
           {data.context ? (
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
               {Object.entries(data.context)
@@ -160,7 +160,7 @@ export function ErrorsPage() {
                     type="button"
                     aria-expanded={expanded}
                     onClick={() => setOpen(expanded ? null : r.fingerprint)}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-hidden"
                   >
                     <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-90")} />
                     <StatusDot tone={tone} />

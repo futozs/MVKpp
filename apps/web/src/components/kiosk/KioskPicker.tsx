@@ -40,7 +40,7 @@ export function KioskPicker({
   const full = selected.length >= KIOSK_MAX;
 
   return (
-    <div className="fixed inset-0 z-dialog flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-dialog flex items-center justify-center bg-background/80 p-4 backdrop-blur-xs">
       <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
         <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div>
@@ -84,7 +84,7 @@ export function KioskPicker({
               onChange={(e) => setQuery(e.target.value)}
               disabled={full}
               placeholder={full ? `Legfeljebb ${KIOSK_MAX} megálló` : "Megálló neve vagy kódja"}
-              className="h-11 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="h-11 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-sm placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             />
           </label>
         </div>

@@ -106,7 +106,7 @@ export function MobileTabBar({ activeTab, setActiveTab }: MobileTabBarProps) {
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "group flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 transition-colors duration-fast",
-                  "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  "outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   isActive ? "text-foreground" : "text-muted-foreground",
                 )}
               >
@@ -155,7 +155,7 @@ export function MobileTabBar({ activeTab, setActiveTab }: MobileTabBarProps) {
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "group flex h-14 w-full min-w-0 flex-col items-center justify-center gap-1 transition-colors duration-fast",
-                    "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    "outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                     isActive || isOpen ? "text-foreground" : "text-muted-foreground",
                   )}
                 >

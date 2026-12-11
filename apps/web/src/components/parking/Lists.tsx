@@ -21,7 +21,7 @@ export function NoSignalList({
 }) {
   if (!vehicles.length) return null;
   return (
-    <section className="rounded-2xl border border-nosignal/30 bg-nosignal/[0.06] p-4">
+    <section className="rounded-2xl border border-nosignal/30 bg-nosignal/6 p-4">
       <h3 className="flex items-center gap-2 text-sm font-bold">
         <WifiOff className="h-4 w-4 text-nosignal" /> Jel nélkül
         <span className="font-mono text-nosignal">{vehicles.length}</span>
@@ -37,7 +37,7 @@ export function NoSignalList({
               key={v.id}
               type="button"
               onClick={() => onSelect(v.id)}
-              className="flex flex-col gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-left hover:border-nosignal/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex flex-col gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-left hover:border-nosignal/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="flex items-center justify-between">
                 <span className="font-mono text-[15px] font-bold tabular-nums" title={vehicleIdTitle(v.id)}>{displayVehicleId(v.id)}</span>
@@ -77,7 +77,7 @@ export function ServiceList({ vehicles, onSelect, lookup }: { vehicles: ServiceV
             onClick={() => onSelect(v.id)}
             title={v.deadhead ? "menet nélkül úton" : (v.headsign ?? undefined)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/60 py-1 pl-2 pr-1.5 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/60 py-1 pl-2 pr-1.5 hover:border-primary/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
               v.deadhead && "border-dashed",
             )}
           >

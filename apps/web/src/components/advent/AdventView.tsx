@@ -109,7 +109,7 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
           <button
             type="button"
             onClick={() => setPlanning(true)}
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-advent-gold/50 px-2.5 text-[12.5px] font-bold text-advent-gold hover:bg-advent-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-advent-gold/50 px-2.5 text-[12.5px] font-bold text-advent-gold hover:bg-advent-gold/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <RouteIcon className="h-4 w-4" aria-hidden />
             Útvonal
@@ -119,7 +119,7 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
           <IconBtn label="Előző nap" disabled={!canPrev} onClick={() => step(-1)}>
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </IconBtn>
-          <span className="min-w-[7.5rem] text-center text-[13px] font-semibold tabular-nums">
+          <span className="min-w-30 text-center text-[13px] font-semibold tabular-nums">
             {live ? (
               <span className="inline-flex items-center gap-1.5 text-advent-gold">
                 <Radio className="h-3.5 w-3.5" aria-hidden /> Ma, {shortDate(today)}
@@ -135,7 +135,7 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
             <button
               type="button"
               onClick={() => pickDate(null)}
-              className="ml-1 h-8 rounded-lg border border-advent-gold/50 px-2.5 text-[12px] font-bold text-advent-gold hover:bg-advent-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ml-1 h-8 rounded-lg border border-advent-gold/50 px-2.5 text-[12px] font-bold text-advent-gold hover:bg-advent-gold/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               Élő
             </button>
@@ -146,7 +146,7 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
       <div className="flex flex-col gap-4 px-3 py-3 sm:px-4 xl:grid xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(340px,0.95fr)_minmax(0,1.5fr)_minmax(340px,1fr)] xl:gap-4 xl:py-0">
         {/* Ma */}
         <div className="contents xl:flex xl:min-h-0 xl:flex-col xl:gap-4 xl:overflow-y-auto xl:overscroll-contain xl:py-3">
-          <section className="order-1 xl:order-none" aria-label="Most">
+          <section className="order-1 xl:order-0" aria-label="Most">
             {live && before ? (
               <PreSeason season={season} core={core} today={today} />
             ) : day ? (
@@ -163,26 +163,26 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
           </section>
 
           {day && day.trips.length ? (
-            <section className="order-3 space-y-2 xl:order-none" aria-label="Indulások">
+            <section className="order-3 space-y-2 xl:order-0" aria-label="Indulások">
               <DeparturePills day={day} selected={openTrip} onSelect={selectTrip} />
               {day.trips.some((t) => t.leg != null) ? <DayCounters day={day} season={season} /> : null}
             </section>
           ) : null}
 
           {day && dayCards?.length && day.stats.doneTrips + day.stats.partialTrips > 0 ? (
-            <section className="order-4 xl:order-none">
+            <section className="order-4 xl:order-0">
               <WrappedTeaser cards={dayCards} title={live && !day.closed ? "Mai összegző" : "A nap összegzője"} onOpen={() => setStory("day")} />
             </section>
           ) : null}
 
           {day && day.trips.length ? (
-            <Section title="Menetek" className="order-6 xl:order-none">
+            <Section title="Menetek" className="order-6 xl:order-0">
               <TripList day={day} season={season} open={openTrip} onOpen={setOpenTrip} />
             </Section>
           ) : null}
 
           {day && day.verdict !== "future" && day.verdict !== "none" ? (
-            <Section title="Zavarok" className="order-7 xl:order-none">
+            <Section title="Zavarok" className="order-7 xl:order-0">
               <IncidentLog incidents={day.incidents} onSelect={selectIncident} />
             </Section>
           ) : null}
@@ -190,7 +190,7 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
 
         {/* Térkép */}
         <div className="contents xl:flex xl:min-h-0 xl:flex-col xl:gap-3 xl:overflow-y-auto xl:overscroll-contain xl:py-3">
-          <section ref={mapRef} className="order-2 shrink-0 overflow-hidden rounded-2xl border border-border bg-card xl:order-none xl:flex xl:flex-1 xl:flex-col" aria-label="Térkép">
+          <section ref={mapRef} className="order-2 shrink-0 overflow-hidden rounded-2xl border border-border bg-card xl:order-0 xl:flex xl:flex-1 xl:flex-col" aria-label="Térkép">
             <AdventMap
               meta={meta}
               season={season}
@@ -210,7 +210,7 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
 
         {/* Évad */}
         <div className="contents xl:flex xl:min-h-0 xl:flex-col xl:gap-4 xl:overflow-y-auto xl:overscroll-contain xl:py-3">
-          <Section title={`Az évad · ${dayNo && !before ? `${Math.min(dayNo, totalDays)}. nap a ${totalDays}-ből` : `${totalDays} nap`}`} className="order-8 xl:order-none">
+          <Section title={`Az évad · ${dayNo && !before ? `${Math.min(dayNo, totalDays)}. nap a ${totalDays}-ből` : `${totalDays} nap`}`} className="order-8 xl:order-0">
             {seasonResp ? (
               <div className="space-y-3">
                 <SeasonCalendar summary={seasonResp.summary} today={today} selected={date} onSelect={(iso) => pickDate(iso === today ? null : iso)} />
@@ -224,12 +224,12 @@ export function AdventView({ routes, stops }: { routes: Route[]; stops: Stop[] }
             )}
           </Section>
           {seasonResp?.summary.slots.length ? (
-            <Section title="Indulásonként" className="order-9 xl:order-none">
+            <Section title="Indulásonként" className="order-9 xl:order-0">
               <SeasonSlots summary={seasonResp.summary} />
             </Section>
           ) : null}
           {seasonResp?.summary.stops.length ? (
-            <Section title="Megállónként" className="order-10 xl:order-none">
+            <Section title="Megállónként" className="order-10 xl:order-0">
               <SeasonStops summary={seasonResp.summary} season={season} />
             </Section>
           ) : null}
@@ -268,7 +268,7 @@ function IconBtn({ label, disabled, onClick, children }: { label: string; disabl
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-accent disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-accent disabled:opacity-35 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
       {children}
     </button>

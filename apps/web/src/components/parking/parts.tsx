@@ -102,7 +102,7 @@ export function FavoriteButton({ active, name, onToggle }: { active: boolean; na
       aria-label={active ? `${name}: levétel a kedvencekről` : `${name}: kedvenc végállomás`}
       title={active ? "Levétel a kedvencekről" : "Kedvenc  mindig elöl lesz"}
       className={cn(
-        "flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
         active ? "text-primary hover:bg-primary/10" : "text-muted-foreground/60 hover:bg-accent hover:text-foreground",
       )}
     >

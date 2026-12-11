@@ -10,9 +10,9 @@ import { cn } from "@/lib/utils";
 const BASE = cn(
   "pointer-events-auto relative inline-flex h-11 shrink-0 select-none items-center justify-center gap-2 rounded-xl",
   "border border-border/80 bg-card/90 text-foreground shadow-md backdrop-blur-md",
-  "text-[13px] font-semibold transition-[background-color,border-color,color,transform] duration-fast",
+  "text-[13px] font-semibold transition-[background-color,border-color,color,transform,translate,scale,rotate] duration-fast",
   "hover:bg-accent active:scale-[0.97]",
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
   "disabled:pointer-events-none disabled:opacity-50",
 );
 

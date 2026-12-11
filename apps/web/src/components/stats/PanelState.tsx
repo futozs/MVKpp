@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ChevronDown,
   DatabaseZap,
   Loader2,
   Search,
@@ -36,7 +37,7 @@ export function QueryBoundary<T>({
     return (
       <div className="flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs text-destructive">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        <span className="min-w-0 break-words">{query.error}</span>
+        <span className="min-w-0 wrap-break-word">{query.error}</span>
       </div>
     );
   }
@@ -70,6 +71,7 @@ export function PillPicker<T extends string>({
   ariaLabel,
   isFavorite,
   onToggleFavorite,
+  wrap = false,
 }: {
   items: { id: T; label: string; sub?: string; color?: string | null }[];
   value: T | null;
@@ -78,14 +80,16 @@ export function PillPicker<T extends string>({
   /** Ha adott, minden pill mellett csillag jelenik meg kedvenc jelöléshez. */
   isFavorite?: (id: T) => boolean;
   onToggleFavorite?: (id: T) => void;
+  /** több sorba tördel vízszintes görgetés helyett */
+  wrap?: boolean;
 }) {
   return (
     <div
-      className="overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className={wrap ? undefined : "overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden"}
       role="group"
       aria-label={ariaLabel}
     >
-      <div className="flex min-w-max gap-1.5">
+      <div className={wrap ? "flex flex-wrap gap-1.5" : "flex min-w-max gap-1.5"}>
         {items.map((it) => {
           const active = it.id === value;
           const favorite = isFavorite?.(it.id) ?? false;
@@ -103,7 +107,7 @@ export function PillPicker<T extends string>({
                 type="button"
                 onClick={() => onChange(it.id)}
                 aria-pressed={active}
-                className="flex items-center gap-1.5 focus-visible:outline-none"
+                className="flex items-center gap-1.5 focus-visible:outline-hidden"
               >
                 {it.color ? (
                   <span
@@ -113,7 +117,7 @@ export function PillPicker<T extends string>({
                 ) : null}
                 <span className="tabular-nums">{it.label}</span>
                 {it.sub ? (
-                  <span className="max-w-[9rem] truncate opacity-60">
+                  <span className="max-w-36 truncate opacity-60">
                     {it.sub}
                   </span>
                 ) : null}
@@ -130,7 +134,7 @@ export function PillPicker<T extends string>({
                     favorite ? "Eltávolítás a kedvencekből" : "Kedvencnek jelölés"
                   }
                   className={[
-                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
                     favorite ? "text-early" : "opacity-40 hover:opacity-100",
                   ].join(" ")}
                 >
@@ -162,6 +166,7 @@ export function SearchablePicker<T extends string>({
   limit = 120,
   isFavorite,
   onToggleFavorite,
+  groups,
 }: {
   /** A `search` csak a szűréshez kell  a pillen nem jelenik meg. */
   items: {
@@ -170,6 +175,8 @@ export function SearchablePicker<T extends string>({
     sub?: string;
     search?: string;
     color?: string | null;
+    /** a csoport azonosítója, ha a `groups` adott */
+    group?: string;
   }[];
   value: T | null;
   onChange: (id: T) => void;
@@ -179,21 +186,27 @@ export function SearchablePicker<T extends string>({
   /** Ha adott, minden pill mellett csillag jelenik meg kedvenc jelöléshez. */
   isFavorite?: (id: T) => boolean;
   onToggleFavorite?: (id: T) => void;
+  /**
+   * Ha adott, a pillek ebben a sorrendben, lenyitható csoportokban jelennek
+   * meg, és a `limit` nem vág: egy csoportban úgyis csak egy típus van.
+   */
+  groups?: { id: string; label: string; sub?: string; open?: boolean }[];
 }) {
   const [q, setQ] = useState("");
+  const searching = q.trim() !== "";
 
   const filtered = useMemo(() => {
     const t = normalizeSearchText(q.trim());
-    if (!t) return items.slice(0, limit);
-    return items
-      .filter(
-        (it) =>
-          normalizeSearchText(it.label).includes(t) ||
-          normalizeSearchText(it.sub ?? "").includes(t) ||
-          normalizeSearchText(it.search ?? "").includes(t),
-      )
-      .slice(0, limit);
-  }, [items, q, limit]);
+    const matches = t
+      ? items.filter(
+          (it) =>
+            normalizeSearchText(it.label).includes(t) ||
+            normalizeSearchText(it.sub ?? "").includes(t) ||
+            normalizeSearchText(it.search ?? "").includes(t),
+        )
+      : items;
+    return groups ? matches : matches.slice(0, limit);
+  }, [items, q, limit, groups]);
 
   return (
     <div className="space-y-2">
@@ -226,6 +239,17 @@ export function SearchablePicker<T extends string>({
           Nincs „{q}” találat.
         </p>
       ) : (
+        groups ? (
+          <PickerGroups
+            groups={groups}
+            items={filtered}
+            value={value}
+            onChange={onChange}
+            isFavorite={isFavorite}
+            onToggleFavorite={onToggleFavorite}
+            forceOpen={searching}
+          />
+        ) : (
         <>
           <PillPicker
             ariaLabel={ariaLabel}
@@ -242,7 +266,88 @@ export function SearchablePicker<T extends string>({
             </p>
           ) : null}
         </>
+        )
       )}
+    </div>
+  );
+}
+
+function PickerGroups<T extends string>({
+  groups,
+  items,
+  value,
+  onChange,
+  isFavorite,
+  onToggleFavorite,
+  forceOpen,
+}: {
+  groups: { id: string; label: string; sub?: string; open?: boolean }[];
+  items: { id: T; label: string; sub?: string; color?: string | null; group?: string }[];
+  value: T | null;
+  onChange: (id: T) => void;
+  isFavorite?: (id: T) => boolean;
+  onToggleFavorite?: (id: T) => void;
+  /** keresés közben minden találatos csoport nyitva van */
+  forceOpen: boolean;
+}) {
+  // a kattintás felülírja az alapállást: alapból a kiválasztott elem és a nyitottnak jelölt csoportok látszanak
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const valueGroup = items.find((it) => it.id === value)?.group;
+  const byGroup = new Map<string, typeof items>();
+  for (const it of items) {
+    if (!it.group) continue;
+    const list = byGroup.get(it.group);
+    if (list) list.push(it);
+    else byGroup.set(it.group, [it]);
+  }
+
+  return (
+    <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      {groups.map((g) => {
+        const list = byGroup.get(g.id);
+        if (!list) return null;
+        const open = forceOpen || (toggled[g.id] ?? (g.open || g.id === valueGroup));
+        const panelId = `picker-group-${g.id}`;
+        return (
+          <section key={g.id}>
+            <h3>
+              <button
+                type="button"
+                onClick={() => setToggled((t) => ({ ...t, [g.id]: !open }))}
+                aria-expanded={open}
+                aria-controls={panelId}
+                disabled={forceOpen}
+                className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-default disabled:hover:bg-transparent"
+              >
+                <ChevronDown
+                  aria-hidden
+                  className={["h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", open ? "" : "-rotate-90"].join(" ")}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{g.label}</span>
+                  {g.sub ? <span className="block truncate text-[11px] text-muted-foreground">{g.sub}</span> : null}
+                </span>
+                <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
+                  {list.length}
+                </span>
+              </button>
+            </h3>
+            {open ? (
+              <div id={panelId} className="px-3 pb-3 pt-0.5">
+                <PillPicker
+                  ariaLabel={g.label}
+                  value={value}
+                  onChange={onChange}
+                  items={list}
+                  isFavorite={isFavorite}
+                  onToggleFavorite={onToggleFavorite}
+                  wrap
+                />
+              </div>
+            ) : null}
+          </section>
+        );
+      })}
     </div>
   );
 }

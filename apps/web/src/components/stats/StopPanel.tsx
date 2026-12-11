@@ -49,7 +49,7 @@ function StopPill({
         active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
       )}
     >
-      <button type="button" onClick={onSelect} aria-pressed={active} className="flex min-w-0 items-center focus-visible:outline-none">
+      <button type="button" onClick={onSelect} aria-pressed={active} className="flex min-w-0 items-center focus-visible:outline-hidden">
         <span className="truncate">{stop.name}</span>
         <span className="ml-1.5 font-mono text-[10px] opacity-60">{isRegionalId(stop.id) ? stopKindLabel(stop) : stop.id}</span>
       </button>
@@ -59,7 +59,7 @@ function StopPill({
         aria-pressed={favorite}
         aria-label={favorite ? `${stop.name}: eltávolítás a kedvencekből` : `${stop.name}: kedvencnek jelölés`}
         className={cn(
-          "flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+          "flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
           favorite ? (active ? "text-primary-foreground" : "text-early") : "opacity-40 hover:opacity-100",
         )}
       >
@@ -183,7 +183,7 @@ export function StopPanel({ stops }: { stops: Stop[] }) {
             <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <Star className="h-3 w-3 text-early" fill="currentColor" /> Kedvencek
             </span>
-            <div className="min-w-0 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="min-w-0 overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
               <div className="flex min-w-max gap-1.5">
                 {favorites.map((s) => (
                   <StopPill key={s.id} stop={s} active={s.id === stopId} favorite onSelect={() => setStopId(s.id)} onToggleFavorite={() => toggleFavorite(s.id)} />
@@ -192,7 +192,7 @@ export function StopPanel({ stops }: { stops: Stop[] }) {
             </div>
           </div>
         ) : null}
-        <div className="overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
           <div className="flex min-w-max gap-1.5">
             {matches.map((s) => (
               <StopPill
@@ -245,7 +245,7 @@ export function StopPanel({ stops }: { stops: Stop[] }) {
                       aria-label={isFavorite(stopId) ? "Eltávolítás a kedvencekből" : "Kedvencnek jelölés"}
                       title={isFavorite(stopId) ? "Kedvenc  a felhőbe is mentve" : "Kedvencnek jelölés"}
                       className={cn(
-                        "flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        "flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
                         isFavorite(stopId) ? "text-early" : "text-muted-foreground",
                       )}
                     >

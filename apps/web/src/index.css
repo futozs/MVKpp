@@ -1,9 +1,41 @@
-@import "./styles/fonts.css";
-@import "./styles/tokens.css";
+/* A tailwindcss jön elöl: az ő @layer-sorrendje (theme, base, …) számít, így a tokenek (base) felülírják a témát. */
+@import "tailwindcss";
+@import "./styles/fonts.css" layer(base);
+@import "./styles/tokens.css" layer(base);
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@config "../tailwind.config.ts";
+
+/* A Tailwind 3 alapértékei, amiket a 4-es már nem ad: így a felület pontosan a régi marad. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    opacity: 1;
+    color: #9ca3af;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: default;
+  }
+
+  /* a 4-es preflight minden paddinget nulláz; a 3-asnál a cellák a böngésző 1 px-ét tartották */
+  td,
+  th {
+    padding: 1px;
+  }
+}
 
 @layer base {
   * {

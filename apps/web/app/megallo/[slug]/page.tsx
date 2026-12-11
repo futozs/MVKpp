@@ -65,7 +65,7 @@ export default async function StopPage({ params }: Props) {
       <ul className="mt-5 flex flex-wrap gap-1.5" aria-label="Vonalak">
         {place.lines.map((l) => (
           <li key={l.id}>
-            <Link href={linePath(l.short)} className="block rounded-md outline-none transition-transform hover:-translate-y-px focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+            <Link href={linePath(l.short)} className="block rounded-md outline-hidden transition-transform hover:-translate-y-px focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
               <RouteTile short={l.short} color={l.color} text={l.text} />
               <span className="sr-only"> – {withHungarianSuffix(l.short)} {l.mode === "tram" ? "villamos" : "busz"}</span>
             </Link>
@@ -101,7 +101,7 @@ export default async function StopPage({ params }: Props) {
           <li key={l.id}>
             <Link
               href={linePath(l.short)}
-              className="group flex items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+              className="group flex items-center gap-3 px-4 py-3 outline-hidden transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span className="flex w-12 shrink-0 justify-center">
                 <RouteTile short={l.short} color={l.color} text={l.text} />
@@ -144,7 +144,7 @@ function DepartureRow({ d }: { d: Departure }) {
     <li className="border-b border-border/60 last:border-b-0">
       <Link
         href={stopLink(d.stopId)}
-        className="flex items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex items-center gap-3 px-4 py-3 outline-hidden transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <span className="flex w-12 shrink-0 justify-center">
           <RouteTile short={d.route} color={d.color} text={d.text} />

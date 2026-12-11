@@ -130,7 +130,7 @@ export function StopCarousel({
         ref={trackRef}
         className={cn(
           "flex min-h-0 flex-1 snap-x snap-mandatory gap-4 overflow-x-auto overflow-y-hidden",
-          "overscroll-x-contain px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "overscroll-x-contain px-4 pb-2 scrollbar-none [&::-webkit-scrollbar]:hidden",
         )}
       >
         {stops.map((stop, i) => (
@@ -190,7 +190,7 @@ export function StopCarousel({
                     aria-current={i === index ? "true" : undefined}
                     className={cn(
                       "h-2 rounded-full transition-all duration-fast",
-                      "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                      "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
                       i === index
                         ? "w-6 bg-primary"
                         : "w-2 bg-muted-foreground/35",

@@ -46,8 +46,8 @@ export function Button({ variant = "outline", size = "md", busy, icon, className
       {...rest}
       disabled={disabled || busy}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl font-semibold transition-[background-color,box-shadow,transform,color] duration-fast ease-out",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-px",
+        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl font-semibold transition-[background-color,box-shadow,transform,translate,scale,rotate,color] duration-fast ease-out",
+        "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-px",
         "disabled:pointer-events-none disabled:opacity-45",
         size === "sm" ? "h-8 px-2.5 text-xs" : "h-9 px-3.5 text-[13px]",
         variant === "primary" && "bg-primary text-primary-foreground shadow-sm hover:bg-signal-400",
@@ -110,7 +110,7 @@ export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputEleme
       {...rest}
       className={cn(
         "h-9 w-full rounded-xl border border-input bg-background/60 px-3 text-[13px] text-foreground placeholder:text-muted-foreground/70",
-        "transition-colors focus-visible:border-signal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+        "transition-colors focus-visible:border-signal-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40",
         className,
       )}
     />
@@ -127,7 +127,7 @@ export function Segmented<T extends string | number>({ value, options, onChange,
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-7 rounded-[9px] px-2.5 text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "h-7 rounded-[9px] px-2.5 text-xs font-semibold transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
             o.value === value ? "bg-accent text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -152,7 +152,7 @@ export function ErrorNote({ error, className }: { error: unknown; className?: st
   return (
     <div role="alert" className={cn("flex items-start gap-2 rounded-xl border border-late/30 bg-late/10 px-3 py-2.5 text-xs text-late", className)}>
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-      <span className="min-w-0 break-words">{msg}</span>
+      <span className="min-w-0 wrap-break-word">{msg}</span>
     </div>
   );
 }

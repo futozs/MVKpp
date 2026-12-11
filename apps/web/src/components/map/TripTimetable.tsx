@@ -210,7 +210,7 @@ function StopRow({
       </span>
 
       <span aria-hidden className="relative flex w-3 shrink-0 justify-center">
-        {i > 0 ? <span className={cn("absolute left-1/2 top-0 h-1/2 w-0.5 -translate-x-1/2", inDone ? (isNext ? "bg-gradient-to-b from-primary to-primary/25" : "bg-primary") : "bg-border")} /> : null}
+        {i > 0 ? <span className={cn("absolute left-1/2 top-0 h-1/2 w-0.5 -translate-x-1/2", inDone ? (isNext ? "bg-linear-to-b from-primary to-primary/25" : "bg-primary") : "bg-border")} /> : null}
         {!terminus ? <span className={cn("absolute bottom-0 left-1/2 h-1/2 w-0.5 -translate-x-1/2", outDone ? "bg-primary" : "bg-border")} /> : null}
         <span className="relative my-auto flex h-3 w-3 items-center justify-center">
           {isNext ? <span className="absolute inline-flex h-full w-full rounded-full bg-primary/40 motion-safe:animate-ping" /> : null}

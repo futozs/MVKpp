@@ -51,7 +51,7 @@ function Segmented({ value, onChange }: { value: boolean; onChange: (arriveBy: b
           onClick={() => onChange(o.id)}
           aria-pressed={value === o.id}
           className={cn(
-            "rounded-md px-3 text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+            "rounded-md px-3 text-xs font-semibold transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
             value === o.id
               ? "bg-primary text-primary-foreground shadow-sm"
               : "text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -110,7 +110,7 @@ export function PlanForm({ places, value, onChange, onNow, onSubmit, mode, isLoa
             value={value.time}
             onChange={(time) => onChange({ time })}
             aria-label={value.arriveBy ? "Érkezés ideje" : "Indulás ideje"}
-            className="w-[5.5rem]"
+            className="w-22"
           />
           <Button type="button" variant="ghost" size="sm" onClick={onNow} className="px-2 text-primary">
             Most

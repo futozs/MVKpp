@@ -72,7 +72,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
 export function Sheet({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
     <RD.Portal>
-      <RD.Overlay className="fixed inset-0 z-dialog bg-background/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+      <RD.Overlay className="fixed inset-0 z-dialog bg-background/70 backdrop-blur-xs data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <RD.Content
         className={cn(
           "fixed left-1/2 top-1/2 z-dialog max-h-[88dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-popover p-5 shadow-xl",
@@ -81,7 +81,7 @@ export function Sheet({ children, wide = false }: { children: ReactNode; wide?: 
         )}
       >
         {children}
-        <RD.Close className="absolute right-3 top-3 rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Bezárás">
+        <RD.Close className="absolute right-3 top-3 rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" aria-label="Bezárás">
           <X className="h-4 w-4" />
         </RD.Close>
       </RD.Content>

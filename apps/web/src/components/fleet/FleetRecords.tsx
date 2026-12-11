@@ -68,7 +68,7 @@ export function FleetRecords({ date, onJump, pageRoutes, allRoutes }: { date: st
               aria-pressed={kind === k}
               onClick={() => setKind(k)}
               className={cn(
-                "h-8 rounded-full border px-3 text-xs font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "h-8 rounded-full border px-3 text-xs font-semibold transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                 kind === k ? (k === "late" ? "border-late/60 bg-late/15 text-foreground" : "border-early/60 bg-early/15 text-foreground") : "border-border text-muted-foreground hover:text-foreground",
               )}
             >
@@ -81,7 +81,7 @@ export function FleetRecords({ date, onJump, pageRoutes, allRoutes }: { date: st
       <div className="flex flex-wrap items-start gap-2">
         <RoutePicker routes={allRoutes} value={routes} onChange={setOwn} allLabel="minden" className="min-w-0 flex-1" />
         {own ? (
-          <button type="button" onClick={() => setOwn(null)} className="h-9 rounded-lg px-2 text-[11.5px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <button type="button" onClick={() => setOwn(null)} className="h-9 rounded-lg px-2 text-[11.5px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             az oldal szűrője
           </button>
         ) : null}
@@ -129,7 +129,7 @@ function RecordRow({ r, rank, open, onToggle, onJump, showDate }: { r: RecordRun
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="grid w-full grid-cols-[1.25rem_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 py-2.5 text-left hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="grid w-full grid-cols-[1.25rem_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 py-2.5 text-left hover:bg-accent/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <span className="text-right font-mono text-[11px] font-bold tabular-nums text-muted-foreground">{rank}</span>
         <RouteTile short={r.route} color={r.color || null} text={r.text || null} />

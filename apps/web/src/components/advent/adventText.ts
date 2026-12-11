@@ -27,10 +27,10 @@ export const km = (m: number) =>
   });
 
 export const TONE_BOX: Record<AdventNow["tone"], string> = {
-  live: "border-advent-gold/45 bg-advent-gold/[0.09]",
+  live: "border-advent-gold/45 bg-advent-gold/9",
   ok: "border-border bg-card",
   off: "border-border bg-card",
-  warn: "border-nosignal/45 bg-nosignal/[0.08]",
+  warn: "border-nosignal/45 bg-nosignal/8",
   bad: "border-late/55 bg-late/10",
 };
 export const TONE_TEXT: Record<AdventNow["tone"], string> = {

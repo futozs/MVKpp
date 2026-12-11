@@ -52,7 +52,7 @@ export function TaskConsole({ taskId, onDone, className }: { taskId: string; onD
         aria-live="polite"
       >
         {lines.map((l, i) => (
-          <div key={i} className={cn("whitespace-pre-wrap break-words", l.level === "error" ? "text-late" : l.level === "step" ? "mt-1 font-semibold text-primary" : "text-muted-foreground")}>
+          <div key={i} className={cn("whitespace-pre-wrap wrap-break-word", l.level === "error" ? "text-late" : l.level === "step" ? "mt-1 font-semibold text-primary" : "text-muted-foreground")}>
             <span className="mr-2 select-none text-muted-foreground/50">{clock(l.at)}</span>
             {l.text}
           </div>

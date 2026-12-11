@@ -40,7 +40,7 @@ export function PlanResults({ plan, emptyHint }: { plan: JourneyPlanResponse; em
     <section aria-labelledby="rp-results-title" className="space-y-3">
       <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 px-1">
         <div className="min-w-0">
-          <h2 id="rp-results-title" className="text-sm font-semibold tracking-tight [overflow-wrap:anywhere]">
+          <h2 id="rp-results-title" className="text-sm font-semibold tracking-tight wrap-anywhere">
             {plan.from.name} → {plan.to.name}
           </h2>
           <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">

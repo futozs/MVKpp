@@ -44,7 +44,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "group flex h-9 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium transition-colors duration-fast",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                       active ? "bg-accent text-foreground shadow-xs" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
                     )}
                   >
@@ -106,7 +106,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <NavList />
         </div>
         <div className="border-t border-border px-3 py-3">
-          <button onClick={() => void logout()} className="flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-[13px] text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <button onClick={() => void logout()} className="flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-[13px] text-muted-foreground hover:bg-accent/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             <LogOut className="h-4 w-4" />
             Kilépés
           </button>
@@ -115,7 +115,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
       <header className="sticky top-0 z-bar flex h-14 items-center justify-between border-b border-border bg-card px-4 pt-[env(safe-area-inset-top)] lg:hidden">
         <BrandMark />
-        <button onClick={() => setOpen(true)} className="rounded-xl p-2 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Menü">
+        <button onClick={() => setOpen(true)} className="rounded-xl p-2 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" aria-label="Menü">
           <Menu className="h-5 w-5" />
         </button>
       </header>

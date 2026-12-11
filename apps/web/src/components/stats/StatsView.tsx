@@ -73,14 +73,14 @@ export function StatsView({
     <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col">
       <nav
         aria-label="Statisztikai nézetek"
-        className="flex shrink-0 items-stretch gap-1 border-b border-border bg-background/85 px-3 backdrop-blur-sm sm:px-4"
+        className="flex shrink-0 items-stretch gap-1 border-b border-border bg-background/85 px-3 backdrop-blur-xs sm:px-4"
       >
         <ul
           ref={navRef}
           className={cn(
             "flex min-w-0 flex-1 gap-1 overflow-x-auto py-2",
-            "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-            "[mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] sm:[mask-image:none]",
+            "scrollbar-none [&::-webkit-scrollbar]:hidden",
+            "mask-[linear-gradient(to_right,black_calc(100%-28px),transparent)] sm:mask-none",
           )}
         >
           {panels.map((p) => {
@@ -94,7 +94,7 @@ export function StatsView({
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                    "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
                     active
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:bg-accent hover:text-foreground",

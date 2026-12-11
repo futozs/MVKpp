@@ -240,7 +240,7 @@ export function MultiStopDashboard({
                 onClick={() => setView(v.id)}
                 className={cn(
                   "flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold transition-colors duration-fast",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                   on ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -292,7 +292,7 @@ export function MultiStopDashboard({
                   <button type="button" role="menuitemcheckbox" aria-checked={nearestFirst} className={MENU_ITEM} onClick={toggleNearestFirst}>
                     <LocateFixed />
                     <span className="flex-1">Legközelebbi elöl</span>
-                    {nearestFirst ? <Check className="!text-primary" /> : null}
+                    {nearestFirst ? <Check className="text-primary!" /> : null}
                   </button>
                 ) : null}
                 {canReorder ? (

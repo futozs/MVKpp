@@ -140,7 +140,7 @@ function TramChip({ c, side }: { c: Chip; side: "left" | "right" }) {
     <>
       {/* a valódi hely a vágányon */}
       <span
-        className={cn("absolute z-[1] h-2.5 w-2.5 -translate-y-1/2 rounded-full ring-2 ring-card", late ? "bg-late" : early ? "bg-early" : "bg-ontime")}
+        className={cn("absolute z-1 h-2.5 w-2.5 -translate-y-1/2 rounded-full ring-2 ring-card", late ? "bg-late" : early ? "bg-early" : "bg-ontime")}
         style={{ top: c.y, [edge]: -5 }}
         aria-hidden
       />

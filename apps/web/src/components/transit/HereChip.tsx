@@ -27,7 +27,7 @@ export function HereChip({
         className={cn(
           "inline-flex items-center gap-1.5 rounded-full border border-early/40 bg-early/10 px-2.5 py-1",
           "text-[11px] font-semibold text-early transition-colors duration-fast",
-          "hover:bg-early/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "hover:bg-early/20 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
           "disabled:opacity-60",
           className,
         )}

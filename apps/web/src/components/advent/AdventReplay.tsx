@@ -157,7 +157,7 @@ export function ReplayBar({
           onClick={togglePlay}
           aria-label={playing ? "Szünet" : "Lejátszás"}
           aria-keyshortcuts="Space"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-advent-gold text-advent-navy shadow-sm transition-transform duration-fast hover:brightness-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-advent-gold text-advent-navy shadow-sm transition-transform duration-fast hover:brightness-105 active:scale-95 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
         >
           {playing ? <Pause className="h-5 w-5 fill-current" aria-hidden /> : <Play className="h-5 w-5 translate-x-px fill-current" aria-hidden />}
         </button>
@@ -178,7 +178,7 @@ export function ReplayBar({
               onClick={() => playback.setSpeed(s)}
               aria-pressed={speed === s}
               className={cn(
-                "min-w-[40px] rounded-md px-1.5 font-mono text-xs font-semibold tabular-nums transition-colors duration-fast focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                "min-w-[40px] rounded-md px-1.5 font-mono text-xs font-semibold tabular-nums transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
                 speed === s ? "bg-advent-gold text-advent-navy shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >

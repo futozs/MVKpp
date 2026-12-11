@@ -295,7 +295,7 @@ export function RidePanel({
             <button
               type="button"
               onClick={() => setStep("from")}
-              className="group mt-1.5 flex max-w-full items-center gap-1.5 rounded-md text-left text-[11.5px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="group mt-1.5 flex max-w-full items-center gap-1.5 rounded-md text-left text-[11.5px] text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <MapPin className="h-3 w-3 shrink-0" aria-hidden />
               <span className="truncate">
@@ -609,7 +609,7 @@ function StopRow({ s, trip, passed, ride, jam, onEarlier }: { s: TripLive["stops
     <li data-next={isNext ? "1" : undefined}>
       {jam ? (
         // a megálló előtti szakaszon lassabban halad
-        <span className="ml-[4.25rem] flex items-center gap-1.5 py-0.5 text-[10.5px] font-semibold text-muted-foreground">
+        <span className="ml-17 flex items-center gap-1.5 py-0.5 text-[10.5px] font-semibold text-muted-foreground">
           <span className="h-3 w-1 rounded-full" style={{ background: trafficColor(jam.level) }} aria-hidden />
           lassító · +{minText(jam.excessS)}
         </span>

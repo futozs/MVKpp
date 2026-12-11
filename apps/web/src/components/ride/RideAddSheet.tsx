@@ -280,14 +280,14 @@ function DayRoutePicker({
       type="button"
       onClick={() => onRoute(r)}
       title={r.long}
-      className="rounded-lg p-1 transition-transform duration-fast hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
+      className="rounded-lg p-1 transition-transform duration-fast hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
     >
       <RouteTile short={r.short} color={r.color} text={r.text} size="lg" />
     </button>
   );
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
-      <div role="radiogroup" aria-label="Nap" className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-3 [scrollbar-width:none]">
+      <div role="radiogroup" aria-label="Nap" className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-3 scrollbar-none">
         {days.map((d) => (
           <button
             key={d.iso}
@@ -296,7 +296,7 @@ function DayRoutePicker({
             aria-checked={d.iso === day}
             onClick={() => onDay(d.iso)}
             className={cn(
-              "shrink-0 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              "shrink-0 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
               d.iso === day ? "border-primary/60 bg-primary/12 text-primary" : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
@@ -405,7 +405,7 @@ function LegStops({
               disabled={locked}
               onClick={() => onMode(m)}
               className={cn(
-                "min-w-0 rounded-xl border px-3 py-2 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default",
+                "min-w-0 rounded-xl border px-3 py-2 text-left transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default",
                 mode === m ? "border-primary/60 bg-primary/10" : "border-border hover:bg-accent disabled:hover:bg-transparent",
               )}
             >

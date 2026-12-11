@@ -58,7 +58,7 @@ export function TransferWatchButton({ check, className }: { check: JourneyTransf
         title={on ? "Szólok, ha veszélybe kerül az átszállás  koppints a kikapcsoláshoz" : "Szólj, ha veszélybe kerül ez az átszállás"}
         className={cn(
           "inline-flex w-fit items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold transition-colors",
-          "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
           on ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
         )}
       >

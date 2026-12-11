@@ -53,7 +53,7 @@ function BreakdownButton({ b, onJump, active, withDate }: { b: Breakdown & { dat
       onClick={() => onJump(b.peak)}
       aria-pressed={active}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
         active ? "border-late/60 bg-late/10" : "border-border hover:border-muted-foreground/50",
       )}
     >

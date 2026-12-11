@@ -239,7 +239,7 @@ function MonthStepper({
   onChange: (m: string) => void;
 }) {
   const btn =
-    "flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35";
+    "flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35";
   return (
     <div className="flex items-center gap-1.5">
       <button
@@ -252,7 +252,7 @@ function MonthStepper({
         <ChevronLeft className="h-4 w-4" />
       </button>
       <p
-        className="min-w-[9.5rem] text-center text-[14px] font-semibold tabular-nums"
+        className="min-w-38 text-center text-[14px] font-semibold tabular-nums"
         aria-live="polite"
       >
         {monthLabel(month)}
@@ -384,7 +384,7 @@ function RouteRow({
         aria-expanded={open}
         onClick={onToggle}
         className={cn(
-          "grid w-full items-center gap-x-3 gap-y-1.5 px-4 py-3 text-left transition-colors duration-fast hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-none",
+          "grid w-full items-center gap-x-3 gap-y-1.5 px-4 py-3 text-left transition-colors duration-fast hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-hidden",
           COLS,
           open && "bg-accent/30",
         )}
@@ -493,7 +493,7 @@ function RouteDetail({ month, r }: { month: string; r: ReliabilityRoute }) {
       <p className="text-[12px] text-muted-foreground">{facts.join(" · ")}</p>
       <QueryBoundary query={q}>
         {(d) => (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.4fr_1fr] [&>*]:min-w-0">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.4fr_1fr] *:min-w-0">
             <ChartFrame title="Naponta" hint="pontos érkezés">
               <LineChart
                 data={d.daily.map((x) => ({

@@ -19,7 +19,7 @@ export function WrappedTeaser({ cards, title, onOpen }: { cards: WrappedCard[]; 
     <button
       type="button"
       onClick={onOpen}
-      className="group relative block w-full overflow-hidden rounded-2xl border border-advent-gold/40 bg-advent-navy px-4 py-3.5 text-left shadow-md transition-transform duration-fast hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-advent-gold"
+      className="group relative block w-full overflow-hidden rounded-2xl border border-advent-gold/40 bg-advent-navy px-4 py-3.5 text-left shadow-md transition-transform duration-fast hover:-translate-y-px focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-advent-gold"
     >
       <Perforation />
       <p className={cn("text-[26px] font-extrabold leading-none tracking-tight", TONE[cover.tone])}>{cover.big}</p>
@@ -94,7 +94,7 @@ export function WrappedStory({ cards, title, subtitle, onClose }: { cards: Wrapp
   };
 
   return (
-    <div className="fixed inset-0 z-dialog flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-dialog flex items-center justify-center bg-black/70 p-3 backdrop-blur-xs" onClick={onClose}>
       <div
         ref={dialog}
         role="dialog"
@@ -109,7 +109,7 @@ export function WrappedStory({ cards, title, subtitle, onClose }: { cards: Wrapp
           if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
           touch.current = null;
         }}
-        className="relative flex aspect-[9/16] max-h-[min(92svh,760px)] w-full max-w-[420px] flex-col overflow-hidden rounded-3xl border border-advent-gold/40 bg-advent-navy text-advent-ink shadow-xl outline-none"
+        className="relative flex aspect-9/16 max-h-[min(92svh,760px)] w-full max-w-[420px] flex-col overflow-hidden rounded-3xl border border-advent-gold/40 bg-advent-navy text-advent-ink shadow-xl outline-hidden"
       >
         <div className="flex gap-1 px-4 pt-4" aria-hidden>
           {cards.map((x, k) => (
@@ -125,7 +125,7 @@ export function WrappedStory({ cards, title, subtitle, onClose }: { cards: Wrapp
             type="button"
             onClick={onClose}
             aria-label="Bezárás"
-            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-advent-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-advent-gold"
+            className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-advent-ink/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-advent-gold"
           >
             <X className="h-5 w-5" aria-hidden />
           </button>
@@ -133,7 +133,7 @@ export function WrappedStory({ cards, title, subtitle, onClose }: { cards: Wrapp
 
         <button
           type="button"
-          className="relative flex flex-1 flex-col justify-center px-7 text-left focus-visible:outline-none"
+          className="relative flex flex-1 flex-col justify-center px-7 text-left focus-visible:outline-hidden"
           onClick={() => (i < last ? go(1) : undefined)}
           aria-label={i < last ? "Következő lap" : c.title}
         >
@@ -151,7 +151,7 @@ export function WrappedStory({ cards, title, subtitle, onClose }: { cards: Wrapp
             onClick={() => go(-1)}
             disabled={i === 0}
             aria-label="Előző lap"
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-advent-ink/20 disabled:opacity-30 enabled:hover:bg-advent-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-advent-gold"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-advent-ink/20 disabled:opacity-30 enabled:hover:bg-advent-ink/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-advent-gold"
           >
             <ChevronLeft className="h-5 w-5" aria-hidden />
           </button>
@@ -159,7 +159,7 @@ export function WrappedStory({ cards, title, subtitle, onClose }: { cards: Wrapp
             <button
               type="button"
               onClick={() => void share()}
-              className="flex h-11 items-center gap-2 rounded-full bg-advent-gold px-5 text-[14px] font-bold text-advent-navy hover:brightness-105 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-advent-ink"
+              className="flex h-11 items-center gap-2 rounded-full bg-advent-gold px-5 text-[14px] font-bold text-advent-navy hover:brightness-105 active:scale-[0.98] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-advent-ink"
             >
               <Share2 className="h-4 w-4" aria-hidden /> Megosztom
             </button>
@@ -173,7 +173,7 @@ export function WrappedStory({ cards, title, subtitle, onClose }: { cards: Wrapp
             onClick={() => go(1)}
             disabled={i === last}
             aria-label="Következő lap"
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-advent-ink/20 disabled:opacity-30 enabled:hover:bg-advent-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-advent-gold"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-advent-ink/20 disabled:opacity-30 enabled:hover:bg-advent-ink/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-advent-gold"
           >
             <ChevronRight className="h-5 w-5" aria-hidden />
           </button>

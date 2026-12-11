@@ -42,7 +42,7 @@ function Run({ run, routes }: { run: NewsRun; routes: Routes }) {
         target="_blank"
         rel="noopener noreferrer"
         title={run.href}
-        className="font-medium text-primary underline decoration-primary/35 decoration-1 underline-offset-[3px] transition-colors hover:decoration-primary focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="font-medium text-primary underline decoration-primary/35 decoration-1 underline-offset-[3px] transition-colors hover:decoration-primary focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
       >
         {run.text === run.href ? prettyUrl(run.href) : node}
         <ArrowUpRight aria-hidden className="ml-0.5 inline h-[0.9em] w-[0.9em] align-[-0.08em]" />

@@ -40,7 +40,7 @@ export function PastTripList<T extends PastTripRow>({
               type="button"
               data-focus={t.tripId === focusId}
               onClick={() => onPick(t)}
-              className="grid w-full grid-cols-[3rem_auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors duration-fast hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="grid w-full grid-cols-[3rem_auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors duration-fast hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span className="font-mono text-[13px] font-bold tabular-nums">{hmOf(t.depTs)}</span>
               <RouteTile short={t.route} color={t.color} text={t.text} size="sm" />

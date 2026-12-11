@@ -89,7 +89,7 @@ export function RouteChips({
           title="Csak azok a járatok, amelyeken most busz közlekedik"
           className={cn(
             "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-semibold transition-colors duration-fast",
-            "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+            "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
             onlyLive ? "border-primary bg-primary/12 text-primary" : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
           )}
         >
@@ -120,7 +120,7 @@ export function RouteChips({
                   "inline-flex h-7 items-center gap-1.5 rounded-md border px-2",
                   "text-xs font-bold tabular-nums tracking-tight",
                   "transition-all duration-fast",
-                  "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                  "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
                   isOn && "shadow-sm ring-1 ring-inset ring-black/20",
                   !isOn &&
                     !idle &&

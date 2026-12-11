@@ -121,7 +121,7 @@ function IconAction({ label, title, onClick, children }: { label: string; title?
       onClick={onClick}
       aria-label={label}
       title={title ?? label}
-      className="rounded-md p-1.5 text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="rounded-md p-1.5 text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
     >
       {children}
     </button>
@@ -152,7 +152,7 @@ function TransferGap({ prev, next }: { prev: Ride[]; next: Ride[] }) {
   const b = next[0];
   const wait = a.alightedAt != null ? Math.max(0, Math.round((b.boardedAt - a.alightedAt) / 60)) : null;
   return (
-    <p className="my-1 ml-[3.75rem] flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
+    <p className="my-1 ml-15 flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
       <ArrowRightLeft className="h-3 w-3 text-primary" aria-hidden />
       átszállás{b.fromStopName ? ` · ${b.fromStopName}` : ""}
       {wait != null ? ` · ${wait} perc` : ""}

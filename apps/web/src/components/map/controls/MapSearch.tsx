@@ -200,7 +200,7 @@ export function MapSearch({
                   autoComplete="off"
                   placeholder="Megálló, kód, rendszám vagy vonatszám"
                   aria-label="Megálló neve, megállókód, rendszám vagy vonatszám"
-                  className="h-11 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="h-11 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-[15px] outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
                 />
               </div>
               <button type="button" onClick={close} aria-label="Bezárás" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">

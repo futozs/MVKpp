@@ -137,7 +137,7 @@ export function StopNotifyDialog({
 
         <div className="space-y-4 py-1">
           <div className="space-y-1.5">
-            <Label htmlFor="notify-threshold">Riasztás ennyi percen belül</Label>
+            <Label htmlFor="notify-threshold" className="block leading-6">Riasztás ennyi percen belül</Label>
             <Input
               id="notify-threshold"
               type="number"
@@ -152,7 +152,7 @@ export function StopNotifyDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label>Csak ezekre a járatokra</Label>
+            <Label className="block leading-6">Csak ezekre a járatokra</Label>
             <p className="text-[11px] text-muted-foreground">
               Ha egyet sem jelölsz be, bármelyik vonal jó.
             </p>

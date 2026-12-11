@@ -89,7 +89,7 @@ export function TimePanel({ at, onAt, routes, allRoutes }: { at: number | null; 
                 key={m}
                 type="button"
                 onClick={() => onAt(Math.max(range.start, Math.min(maxValue, at + m * 60)))}
-                className="h-8 whitespace-nowrap rounded-md border border-border text-xs font-semibold tabular-nums text-muted-foreground transition-colors duration-fast hover:border-muted-foreground/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-8 whitespace-nowrap rounded-md border border-border text-xs font-semibold tabular-nums text-muted-foreground transition-colors duration-fast hover:border-muted-foreground/50 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {m > 0 ? `+${m}` : `−${-m}`} p
               </button>

@@ -55,7 +55,7 @@ export function CatchPlanner({ season, stops, onClose }: { season: SeasonMeta; s
             onClick={useHere}
             aria-pressed={usingGeo && pos != null}
             className={cn(
-              "flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
               usingGeo && pos ? "border-advent-gold/60 text-advent-gold" : "border-border hover:bg-accent",
             )}
           >

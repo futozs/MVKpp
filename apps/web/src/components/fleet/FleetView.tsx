@@ -87,8 +87,8 @@ function LiveTraffic({ routes: allRoutes, onFocusTrip }: { routes: Route[]; onFo
   return (
     <div ref={scroller} className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:overflow-hidden">
       <header className="flex flex-col gap-2 border-b border-border bg-card/60 px-3 py-2.5 sm:px-4 lg:shrink-0 lg:flex-row lg:items-center">
-        {data ? <StatusTiles data={data} onOpen={() => setPanel("network")} className="lg:w-[30rem] lg:shrink-0" /> : <div className="h-[58px] rounded-xl bg-muted/40 lg:w-[30rem]" />}
-        <RoutePicker routes={allRoutes} value={picked} onChange={setRoutes} className="lg:order-none lg:min-w-[14rem] lg:flex-1" />
+        {data ? <StatusTiles data={data} onOpen={() => setPanel("network")} className="lg:w-120 lg:shrink-0" /> : <div className="h-[58px] rounded-xl bg-muted/40 lg:w-120" />}
+        <RoutePicker routes={allRoutes} value={picked} onChange={setRoutes} className="lg:order-0 lg:min-w-56 lg:flex-1" />
         <TimeControl at={at} onAt={setAt} onLive={() => setAt(null)} loading={loading} />
       </header>
 
@@ -183,12 +183,12 @@ function TimeControl({ at, onAt, onLive, loading }: { at: number | null; onAt: (
         <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Előző nap" onClick={() => goDay(addDays(date, -1))}>
           <ChevronLeft />
         </Button>
-        <DateField value={date} onChange={goDay} max={today} today={today} aria-label="Nap" className="h-9 w-[10.5rem]" />
+        <DateField value={date} onChange={goDay} max={today} today={today} aria-label="Nap" className="h-9 w-42" />
         <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Következő nap" disabled={date >= today} onClick={() => goDay(addDays(date, 1))}>
           <ChevronRight />
         </Button>
       </div>
-      <p className="flex min-w-[4.5rem] items-center gap-1.5 text-[22px] font-extrabold leading-none tracking-tight tabular-nums" aria-live="polite">
+      <p className="flex min-w-18 items-center gap-1.5 text-[22px] font-extrabold leading-none tracking-tight tabular-nums" aria-live="polite">
         {loading ? <LoaderCircle className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Betöltés" /> : null}
         {formatClockShort(at)}
       </p>
