@@ -1,10 +1,11 @@
 import type { LiveVehicle } from "@/types";
 import { boardVehicle } from "@/components/ride/RideLayer";
 import { displayVehicleId, isRegionalId, plateText } from "@/lib/modes";
+import { popupIcon, type PopupIcon } from "./popupIcons";
 import { vehicleDelay } from "./filter/filterState";
 import { escapeHtml, safeHex } from "./vehicleIcon";
 import { serverNow } from "@/lib/realtime";
-import { fleetTypeOf, fleetTypeText, fleetTypeTitle } from "@mvk/core/transit/fleetTypes";
+import { fleetTypeOf, fleetTypeTitle, type FleetBody, type FleetType } from "@mvk/core/transit/fleetTypes";
 
 /** A becsült (nem GPS) helyzet magyarázata a buborékban. */
 function estimateNote(raw: LiveVehicle): string | null {
@@ -14,28 +15,72 @@ function estimateNote(raw: LiveVehicle): string | null {
   return "menetrendből becsült helyzet";
 }
 
+type Feature = { icon: PopupIcon; label: string; tone: "ok" | "info" | "warn" | "off"; struck?: boolean };
+
+const BODY_FEATURE: Record<FleetBody, Feature> = {
+  solo: { icon: "bus", label: "szóló", tone: "info" },
+  articulated: { icon: "articulated", label: "csuklós", tone: "info" },
+  midi: { icon: "bus", label: "midibusz", tone: "info" },
+  tram: { icon: "tram", label: "villamos", tone: "info" },
+};
+
+/** A típus tulajdonságai piktogramként: karosszéria, padló, klíma, hajtás. */
+function fleetFeatures(t: FleetType): Feature[] {
+  const all: (Feature | null)[] = [
+    t.body ? BODY_FEATURE[t.body] : null,
+    t.lowFloor === true
+      ? { icon: "accessible", label: "alacsony padló", tone: "ok" }
+      : t.lowFloor === false
+        ? { icon: "accessible", label: "magas padló", tone: "off", struck: true }
+        : null,
+    t.ac === "yes"
+      ? { icon: "snowflake", label: "klíma", tone: "ok" }
+      : t.ac === "weak"
+        ? { icon: "snowflake", label: "klíma ritkán", tone: "warn" }
+        : t.ac === "no"
+          ? { icon: "snowflake", label: "nincs klíma", tone: "off", struck: true }
+          : null,
+    t.electric && t.body !== "tram" ? { icon: "zap", label: "elektromos", tone: "ok" } : null,
+  ];
+  return all.filter((f) => f != null);
+}
+
+function vehicleIcon(raw: LiveVehicle, type: FleetType | null): PopupIcon {
+  if (raw.mode === "rail") return "train";
+  if (type?.body === "articulated") return "articulated";
+  return raw.mode === "tram" || type?.body === "tram" ? "tram" : "bus";
+}
+
 /** A jármű buborékja (megnyitáskor készül, így mindig a friss adatot mutatja). A 2D és a 3D térkép közös. */
 export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
   // A feed szövegei HTML-be kerülnek: escape-elve (egy „<” vagy „&” a célállomásban ne törje szét).
-  const v = {
-    ...raw,
-    routeShort: escapeHtml(raw.routeShort ?? ""),
-    headsign: escapeHtml(raw.headsign ?? ""),
-    id: escapeHtml(raw.id),
-    tripId: raw.tripId ? escapeHtml(raw.tripId) : raw.tripId,
-    routeColor: safeHex(raw.routeColor, "1FB574"),
-    routeText: safeHex(raw.routeText, "FFFFFF"),
-  };
-  const speed = v.speed != null ? `${Math.round(v.speed * 3.6)} km/h` : null;
+  const routeShort = escapeHtml(raw.routeShort ?? "");
+  const headsign = escapeHtml(raw.headsign ?? "") || "Járat";
+  const id = escapeHtml(raw.id);
+  const tripId = raw.tripId ? escapeHtml(raw.tripId) : null;
+  const routeColor = safeHex(raw.routeColor, "1FB574");
+  const routeText = safeHex(raw.routeText, "FFFFFF");
   const rail = raw.mode === "rail";
-  // vonatnál a vonatszám (és a név), máshol a rendszám  a Volán-azonosító előtag nélkül
-  const idTitle = rail ? "Vonat" : "Rendszám";
-  const idText = rail ? escapeHtml(`${raw.trainNo ?? ""}${raw.trainName ? ` ${raw.trainName}` : ""}`.trim() || "") : escapeHtml(displayVehicleId(raw.id, raw.plate));
   // a jel nélküli menetnek nincs ismert busza: a forda szerinti tipp, ha van
   const ghost = raw.id.startsWith("~");
-  // az MVK-busznál a pályaszám mellé a valódi rendszám (ha a MÁV+ már küldte)
-  const mvkPlate = !rail && raw.plate && !isRegionalId(raw.id) ? ` · ${escapeHtml(plateText(raw.plate))}` : "";
-  const idPart = ghost ? (raw.likelyId ? `Valószínűleg ${escapeHtml(raw.likelyId)}` : null) : `${idTitle} ${idText}${mvkPlate}`;
+  const regional = isRegionalId(raw.id);
+  const type = fleetTypeOf(ghost ? raw.likelyId : raw.id);
+
+  // vonatnál a vonatszám (és a név), az MVK-nál a pályaszám, a Volán-busznál a rendszám
+  const bigId = rail
+    ? escapeHtml(`${raw.trainNo ?? ""}${raw.trainName ? ` ${raw.trainName}` : ""}`.trim())
+    : ghost
+      ? raw.likelyId
+        ? escapeHtml(raw.likelyId)
+        : ""
+      : regional
+        ? ""
+        : id;
+  const idTitle = rail ? "Vonatszám" : ghost ? "Valószínű pályaszám (forda szerint)" : "Pályaszám";
+  const plate = rail || ghost ? null : regional ? displayVehicleId(raw.id, raw.plate) : raw.plate ? plateText(raw.plate) : null;
+  const speed = raw.speed != null && !raw.estimated ? Math.round(raw.speed * 3.6) : null;
+  const model = type ? fleetTypeTitle(type) : null;
+
   const delay = vehicleDelay(raw);
   const mav = raw.delaySec != null && raw.mode !== "bus" && raw.mode !== "tram" ? " (MÁV)" : "";
   const delayMin = delay == null ? 0 : Math.round(Math.abs(delay) / 60);
@@ -47,35 +92,51 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
         : delay > 0
           ? { text: `${delayMin} perc késés${mav}`, tone: "--late" }
           : { text: `${delayMin} perccel korábban${mav}`, tone: "--early" };
-  const meta = [idPart, raw.estimated ? null : speed, estimateNote(raw)].filter(Boolean).join(" · ");
-  const type = fleetTypeOf(ghost ? raw.likelyId : raw.id);
-  const btn =
-    "display:block;width:100%;padding:9px 6px;border-radius:9px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;";
-  return `
-        <div style="min-width:220px;max-width:260px">
-          <div style="display:flex;align-items:center;gap:9px;padding-right:14px">
-            <span style="display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;min-width:40px;height:26px;padding:0 8px;border-radius:${rail ? "999px" : "8px"};font-weight:800;font-size:14px;background:#${v.routeColor || "1FB574"};color:#${v.routeText || "FFFFFF"}">${v.routeShort}</span>
-            <strong style="font-size:13.5px;line-height:1.25">${v.headsign || "Járat"}</strong>
+  const note = estimateNote(raw);
+  const features = type ? fleetFeatures(type) : [];
+
+  const vehicleRow =
+    bigId || plate || speed != null
+      ? `<div class="vp-veh">
+          <span class="vp-veh-icon">${popupIcon(vehicleIcon(raw, type), 22)}</span>
+          <div class="vp-veh-main">
+            <div class="vp-veh-ids">
+              ${ghost && bigId ? `<span class="vp-likely">valószínűleg</span>` : ""}
+              ${bigId ? `<b class="vp-fleet${rail ? " vp-fleet--text" : ""}" title="${idTitle}">${bigId}</b>` : ""}
+              ${plate ? `<span class="vp-plate" title="Rendszám">${escapeHtml(plate)}</span>` : ""}
+            </div>
+            ${model ? `<div class="vp-model">${escapeHtml(model)}</div>` : ""}
           </div>
-          ${delayLine ? `<div style="margin-top:12px;font-size:17px;font-weight:700;letter-spacing:-0.01em;color:hsl(var(${delayLine.tone}))">${delayLine.text}</div>` : ""}
-          <div style="margin-top:${delayLine ? "2px" : "12px"};font-size:12px;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums">${meta}</div>
-          ${type ? `<div style="margin-top:2px;font-size:12px;color:hsl(var(--muted-foreground))" title="${escapeHtml(fleetTypeTitle(type) ?? "")}">${escapeHtml(fleetTypeText(type))}</div>` : ""}
-          ${
-            v.tripId && actions
-              ? `<div style="margin-top:14px;display:grid;grid-template-columns:${ghost ? "1fr" : "1fr 1fr"};gap:6px">
-                   <button type="button" data-trip="${v.tripId}" data-veh="${v.id}"
-                      style="${btn}border:1px solid hsl(var(--border));background:hsl(var(--secondary));color:hsl(var(--foreground))">Követés</button>
-                   ${
-                     ghost
-                       ? ""
-                       : `<button type="button" data-board="${v.tripId}" data-veh="${v.id}"
-                      style="${btn}border:0;background:hsl(var(--primary));color:hsl(var(--primary-foreground))">Felszálltam</button>`
-                   }
-                 </div>`
-              : ""
-          }
-        </div>
-      `;
+          ${speed != null ? `<span class="vp-speed${speed > 2 ? " vp-speed--moving" : ""}">${popupIcon("gauge", 16)}<b>${speed}</b><small>km/h</small></span>` : ""}
+        </div>`
+      : "";
+
+  return `
+    <div class="vp">
+      <div class="vp-head">
+        <span class="vp-route" style="background:#${routeColor};color:#${routeText};border-radius:${rail ? "999px" : "9px"}">${routeShort}</span>
+        <strong class="vp-title${headsign.length > 34 ? " vp-title--long" : ""}">${headsign}</strong>
+      </div>
+      ${delayLine ? `<div class="vp-delay" style="color:hsl(var(${delayLine.tone}))">${delayLine.text}</div>` : ""}
+      ${vehicleRow}
+      ${
+        features.length
+          ? `<ul class="vp-feats" aria-label="A jármű jellemzői">${features
+              .map((f) => `<li class="vp-feat vp-feat--${f.tone}">${popupIcon(f.icon, 22, f.struck)}<span>${f.label}</span></li>`)
+              .join("")}</ul>`
+          : ""
+      }
+      ${note ? `<div class="vp-note">${popupIcon("signalOff", 15)}<span>${escapeHtml(note)}</span></div>` : ""}
+      ${
+        tripId && actions
+          ? `<div class="vp-actions${ghost ? " vp-actions--single" : ""}">
+              <button type="button" class="vp-btn" data-trip="${tripId}" data-veh="${id}">${popupIcon("navigation", 16)}Követés</button>
+              ${ghost ? "" : `<button type="button" class="vp-btn vp-btn--primary" data-board="${tripId}" data-veh="${id}">${popupIcon("ticket", 17)}Felszálltam</button>`}
+            </div>`
+          : ""
+      }
+    </div>
+  `;
 }
 
 /**

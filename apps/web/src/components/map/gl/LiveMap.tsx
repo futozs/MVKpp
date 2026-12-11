@@ -278,6 +278,7 @@ export const LiveMap = forwardRef<LiveMapHandle, LiveMapProps>(function LiveMap(
               }
             : {}),
           attributionControl: false,
+          locale: { "Popup.Close": "Bezárás" },
           // 3-as kijelzőn a 2-es élesség is szép, és fele annyi képpont: hűvösebb telefon
           pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
           canvasContextAttributes: { antialias: false, powerPreference: "default" },
@@ -548,7 +549,17 @@ function applyThree(eng: Engine, three: boolean, animate: boolean): void {
 }
 
 function newPopup(eng: Engine): Popup {
-  return new eng.ml.Popup({ offset: 14, maxWidth: "300px", className: "mvk-popup", focusAfterOpen: false });
+  return new eng.ml.Popup({ offset: 14, maxWidth: "none", className: "mvk-popup", focusAfterOpen: false });
+}
+
+/** Telefonon a buborék a képernyő szélénél kilógna: a térkép annyit csúszik, hogy egészében látsszon. */
+function panPopupIntoView(map: MLMap, popup: Popup): void {
+  const pad = 10;
+  const box = popup.getElement().getBoundingClientRect();
+  const view = map.getContainer().getBoundingClientRect();
+  const dx = box.left < view.left + pad ? box.left - view.left - pad : box.right > view.right - pad ? box.right - view.right + pad : 0;
+  const dy = box.top < view.top + pad ? box.top - view.top - pad : box.bottom > view.bottom - pad ? box.bottom - view.bottom + pad : 0;
+  if (dx || dy) map.panBy([dx, dy], { duration: REDUCED_MOTION ? 0 : 260 });
 }
 
 /**
@@ -591,6 +602,7 @@ function wireInteractions(eng: Engine, propsRef: React.RefObject<LiveMapProps>):
       propsRef.current.onFocusTrip(tripId, vehicleId);
     };
     wireVehiclePopup(popup.getElement(), () => vehicles.vehicle(v.id) ?? v, follow, () => popup.remove());
+    panPopupIntoView(map, popup);
     const entry = { id: v.id, popup };
     eng.popup = entry;
     popup.on("close", () => {
