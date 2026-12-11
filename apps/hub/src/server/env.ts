@@ -30,6 +30,8 @@ export const env = {
   composeEnvFile: process.env.HUB_COMPOSE_ENV ?? "infra/.env",
   gitToken: process.env.HUB_GIT_TOKEN ?? "",
   backupDir: process.env.HUB_BACKUP_DIR ?? "/backups",
+  /** az éves archívumok (a gépen: data/archive) */
+  archiveDir: process.env.HUB_ARCHIVE_DIR ?? "/archive",
   backupKeep: num(process.env.HUB_BACKUP_KEEP, 7),
   /** napi automatikus mentés órája (Budapest), -1: kikapcsolva */
   backupHour: num(process.env.HUB_BACKUP_HOUR, 4),

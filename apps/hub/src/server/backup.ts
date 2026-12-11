@@ -85,14 +85,14 @@ export function diskUsage(): { totalGb: number; freeGb: number; usedPct: number;
 
 // ── a pg-eszközök futtatása az adatbázis konténerében ──────────────────
 
-type Db = { user: string; password: string; name: string };
+export type Db = { user: string; password: string; name: string };
 
-function dbParams(): Db {
+export function dbParams(): Db {
   const u = new URL(databaseUrl());
   return { user: decodeURIComponent(u.username), password: decodeURIComponent(u.password), name: u.pathname.replace(/^\//, "") || "postgres" };
 }
 
-async function dbContainer(): Promise<string> {
+export async function dbContainer(): Promise<string> {
   if (env.dbContainer) return env.dbContainer;
   if (!dockerAvailable()) throw new HubError(503, "a mentéshez a Docker socket kell (vagy HUB_DB_CONTAINER)");
   const db = (await listContainers()).find((c) => c.service === "db" && c.state === "running");
@@ -101,16 +101,16 @@ async function dbContainer(): Promise<string> {
 }
 
 /** docker exec <db> <parancs>; a jelszót a docker CLI a saját környezetéből adja át (nem látszik a parancssorban). */
-function execArgs(container: string, cmd: string[], interactive = false): string[] {
+export function execArgs(container: string, cmd: string[], interactive = false): string[] {
   return ["exec", ...(interactive ? ["-i"] : []), "-e", "PGPASSWORD", container, ...cmd];
 }
-const pgEnv = (db: Db) => childEnv({ PGPASSWORD: db.password });
+export const pgEnv = (db: Db) => childEnv({ PGPASSWORD: db.password });
 
 const psqlCmd = (db: Db, database: string, sqlText: string) => ["psql", "-h", "127.0.0.1", "-U", db.user, "-d", database, "-v", "ON_ERROR_STOP=1", "-At", "-c", sqlText];
 const ident = (s: string) => `"${s.replace(/"/g, '""')}"`;
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
-async function psql(task: Task, container: string, db: Db, database: string, sqlText: string, quiet = false): Promise<string> {
+export async function psql(task: Task, container: string, db: Db, database: string, sqlText: string, quiet = false): Promise<string> {
   return run(task, "docker", execArgs(container, psqlCmd(db, database, sqlText)), { quiet, env: pgEnv(db) });
 }
 

@@ -53,6 +53,18 @@ export type Commit = { sha: string; short: string; subject: string; author: stri
 export type GitStatus = { available: boolean; reason?: string; branch?: string; head?: Commit; dirty?: string[]; upstream?: string | null; ahead?: number; behind?: number; incoming?: Commit[]; lastFetchAt?: string | null };
 
 export type BackupMeta = { name: string; bytes: number; createdAt: string; kind: "auto" | "manual" | "pre-restore" | "upload"; note?: string; durationMs?: number; dbBytes?: number | null; serverVersion?: string | null };
+export type ArchiveMeta = {
+  name: string;
+  year: number;
+  partial: boolean;
+  createdAt: string;
+  bytes: number;
+  durationMs?: number;
+  rows: Record<string, number>;
+  verified?: { at: string; ok: boolean; error?: string };
+  cleanedAt?: string;
+  restoredAt?: string;
+};
 export type Disk = { totalGb: number; freeGb: number; usedPct: number; path: string } | null;
 
 export type Agent = { agentId: string; lastSeenAt: string; info: { host?: string; appRunning?: boolean; plistReadable?: boolean; version?: number; localTokenLeftSec?: number; lastRestartAt?: string; macos?: string } & Record<string, unknown> };

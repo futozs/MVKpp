@@ -4,6 +4,7 @@
  */
 import { createReadStream, statSync } from "node:fs";
 import { Readable } from "node:stream";
+import { archivePath, cleanupYear, createArchive, deleteArchive, listArchives, restoreArchive, verifyArchive } from "./archive.ts";
 import { audit, recentAudit } from "./audit.ts";
 import { backupPath, createBackup, deleteBackup, diskUsage, listBackups, pruneAutoBackups, restoreBackup, safeName } from "./backup.ts";
 import { activeQueries, cancelQuery, dailyGrowth, dbOverview } from "./dbstats.ts";
@@ -22,6 +23,7 @@ const int = (v: string | null, d: number, min: number, max: number) => {
 };
 
 export const RESTORE_CONFIRM = "VISSZAÁLLÍT";
+export const CLEANUP_CONFIRM = "TAKARÍT";
 
 const userRoutes = [
   route("GET", "/api/users", async ({ url }) => json(await listUsers((url.searchParams.get("q") ?? "").trim().slice(0, 80), int(url.searchParams.get("limit"), 200, 1, 1000)))),
@@ -121,9 +123,51 @@ const backupRoutes = [
   }),
 ];
 
+const archiveRoutes = [
+  route("GET", "/api/archives", () => json({ archives: listArchives(), disk: diskUsage(), running: runningExclusive(), dockerAvailable: dockerAvailable(), dir: env.archiveDir })),
+  route("POST", "/api/archives", async ({ req, ip }) => {
+    const b = await readJson<{ year: number }>(req);
+    const year = Number(b.year);
+    const task = startTask("archive", `${year} archiválása`, ip, async (t) => {
+      await createArchive(t, year);
+    });
+    return json({ taskId: task.id });
+  }),
+  route("GET", "/api/archives/:name/download", async ({ params, ip }) => {
+    const p = archivePath(params.name);
+    await audit("archive:download", params.name, true, null, ip);
+    const body = Readable.toWeb(createReadStream(p)) as ReadableStream<Uint8Array>;
+    return new Response(body, {
+      headers: { "content-type": "application/zip", "content-length": String(statSync(p).size), "content-disposition": `attachment; filename="${params.name}"`, "cache-control": "no-store" },
+    });
+  }),
+  route("POST", "/api/archives/:name/verify", async ({ params, ip }) => {
+    archivePath(params.name);
+    const task = startTask("archive", `${params.name} ellenőrzése`, ip, (t) => verifyArchive(t, params.name));
+    return json({ taskId: task.id });
+  }),
+  route("POST", "/api/archives/:name/cleanup", async ({ params, req, ip }) => {
+    const b = await readJson<{ confirm: string }>(req);
+    if (String(b.confirm ?? "").trim().toUpperCase() !== CLEANUP_CONFIRM) throw new HubError(400, `a takarításhoz írd be: ${CLEANUP_CONFIRM}`);
+    archivePath(params.name);
+    const task = startTask("archive", `${params.name} évének takarítása`, ip, (t) => cleanupYear(t, params.name));
+    return json({ taskId: task.id });
+  }),
+  route("POST", "/api/archives/:name/restore", async ({ params, ip }) => {
+    archivePath(params.name);
+    const task = startTask("archive", `${params.name} visszatöltése`, ip, (t) => restoreArchive(t, params.name));
+    return json({ taskId: task.id });
+  }),
+  route("POST", "/api/archives/:name/delete", async ({ params, ip }) => {
+    deleteArchive(params.name);
+    await audit("archive:delete", params.name, true, null, ip);
+    return json({ ok: true });
+  }),
+];
+
 const miscRoutes = [
   route("GET", "/api/push", async () => json(await pushOverview())),
   route("GET", "/api/audit", async ({ url }) => json({ rows: await recentAudit(int(url.searchParams.get("limit"), 100, 1, 500)) })),
 ];
 
-export const dataRoutes = [...userRoutes, ...usageRoutes, ...dbRoutes, ...backupRoutes, ...miscRoutes];
+export const dataRoutes = [...userRoutes, ...usageRoutes, ...dbRoutes, ...backupRoutes, ...archiveRoutes, ...miscRoutes];

@@ -123,6 +123,8 @@ services:
       - ..:/repo
       # adatbázis-mentések a gépen: data/backups
       - ../data/backups:/backups
+      # éves archívumok (minden GPS-pont, évenként egy zip): data/archive
+      - ../data/archive:/archive
 
   caddy:
     image: caddy:2.10-alpine

@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { audit } from "./audit.ts";
 import { HubError } from "./http.ts";
 
-export type TaskKind = "deploy" | "backup" | "restore" | "restart" | "git";
+export type TaskKind = "deploy" | "backup" | "restore" | "restart" | "git" | "archive";
 export type TaskLine = { at: number; text: string; level: "info" | "error" | "step" };
 export type TaskInfo = { id: string; kind: TaskKind; title: string; startedAt: number; finishedAt: number | null; ok: boolean | null; error: string | null; lines: number };
 
