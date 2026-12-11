@@ -100,7 +100,7 @@ function Record({ icon, label, value, legs }: { icon: ReactNode; label: string; 
   const first = legs?.[0];
   const last = legs?.[legs.length - 1];
   return (
-    <div className="rounded-xl border border-border bg-background/50 px-3.5 py-3">
+    <div className="min-w-0 rounded-xl border border-border bg-background/50 px-3.5 py-3">
       <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
         {icon} {label}
       </p>

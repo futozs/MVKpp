@@ -27,6 +27,7 @@ import { registerAdvent } from "./http/advent.ts";
 import { registerCompat } from "./http/compat.ts";
 import { HttpError, readBody, Router, sendJson, type Req } from "./http/router.ts";
 import { registerRideLog } from "./http/rideLog.ts";
+import { finalizePendingRides } from "./rideFinalize.ts";
 import { registerTransit } from "./http/transit.ts";
 import { registerV3 } from "./http/v3.ts";
 import { detectIncidentsForDay } from "./incidents.ts";
@@ -223,6 +224,12 @@ async function main() {
       .catch((e) => log.warn("fleet", "a visszanézés előkészítése megszakadt", errMsg(e)));
   setTimeout(() => void warmFleet(), 60_000).unref();
   setInterval(() => void warmFleet(), 6 * 3600_000).unref();
+
+  // Az utazási napló nyitott utazásai: a busz mért érkezéséből itt zárulnak le, nem a telefonon.
+  if (config.ingest) {
+    const finalize = () => finalizePendingRides().catch((e) => log.warn("rides", "a nyitott utazások lezárása sikertelen", errMsg(e)));
+    setInterval(() => void finalize(), 60_000).unref();
+  }
 
   // Ütemezett feladatok (pg-boss: egy példányban fut, újraindítás után is).
   await boss.createQueue("nightly");

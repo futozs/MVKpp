@@ -10,6 +10,7 @@ import { cityHeat, clampHeatQuery, routeHeat } from "../heat.ts";
 import { boardAt, findBreakdowns, fleetDay, fleetRecords, type RecordPeriod } from "../fleetHistory.ts";
 import { latestReport } from "../ml/store.ts";
 import { latestMotionReport } from "../motion/store.ts";
+import { transferOptions } from "../transfers.ts";
 
 /** ennél régebbi időpont adatai már nem változnak → hosszan gyorsítótárazható */
 const SETTLED_S = 600;
@@ -255,6 +256,16 @@ export function registerV3(r: Router, ctx: Ctx) {
       },
       { "cache-control": "no-store" },
     );
+  });
+
+  /** Átszállás menet közben: a kiválasztott megállóban mi indul az érkezés után, eséllyel. */
+  r.get("/engine/transfers", (req, res) => {
+    const tripId = (req.query.get("trip") ?? "").trim();
+    const stopId = (req.query.get("stop") ?? "").trim();
+    if (!tripId || !stopId) throw new HttpError(400, "hiányzó ?trip= és ?stop=");
+    const out = transferOptions(engine, ctx.insights, tripId, stopId);
+    if (!out) throw new HttpError(404, "a menet nem áll meg itt, vagy még nincs betöltve a mai menetrend");
+    sendJson(req, res, 200, out, { "cache-control": "no-store" });
   });
 
   /** Vonal-hőtérkép: megálló × óra  késés és késésnövekmény (lezárt napokból). */

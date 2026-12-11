@@ -54,6 +54,8 @@ export interface Ride {
   patchedAt?: number | null;
   /** a menet fordulóhurkos végállomáson ér véget (ülve maradva körbe lehet utazni) */
   loopEnd?: boolean | null;
+  /** átszállás: az előző utazás azonosítója, ahonnan ide szállt át */
+  transferFrom?: string | null;
 }
 
 /** a körbeutazás következő menete, ahogy a megadásakor látszott */
@@ -84,6 +86,30 @@ export interface LoopPlan {
   next?: LoopNextTrip | null;
   /** a következő menet előre felvett naplóbejegyzése (a folytatás ezt az azonosítót kapja) */
   pendingId?: string | null;
+}
+
+/** Az átszállás, amit menet közben kiválasztott: melyik busszal megy tovább. */
+export interface TransferPick {
+  tripId: string;
+  route: string;
+  color: string;
+  text: string;
+  headsign: string;
+  /** ahonnan indul (lehet a leszállás melletti megálló is) */
+  stopId: string;
+  stopName: string;
+  walkS: number;
+  schedUnix: number;
+  departUnix: number;
+  vehicleId: string | null;
+}
+
+/** Átszállás: hol száll le (a menet megállóinak indexe), és ha már kiválasztotta, mivel megy tovább. */
+export interface TransferPlan {
+  stopIdx: number;
+  stopId: string;
+  stopName: string;
+  pick: TransferPick | null;
 }
 
 export interface ActiveRide {
@@ -122,6 +148,10 @@ export interface ActiveRide {
   /** hányadik menet a körbeutazásban (1-től) */
   leg?: number;
   turn?: RideTurn | null;
+  /** átszállás ennél a megállónál (a leszállás helye is ez) */
+  transfer?: TransferPlan | null;
+  /** átszállás: az előző utazás azonosítója */
+  transferFrom?: string | null;
 }
 
 type StoredRide = Ride & { synced?: boolean };
@@ -154,6 +184,21 @@ function write(key: string, value: unknown) {
 let rides: StoredRide[] = read<StoredRide[]>(RIDES_KEY, []);
 let active: ActiveRide | null = read<ActiveRide | null>(ACTIVE_KEY, null);
 let deleted: string[] = read<string[]>(DELETED_KEY, []);
+
+/**
+ * Nyitott bejegyzés, amit már semmi nem zár le ezen az eszközön (nem az aktív utazásé,
+ * pl. egy másik eszközön indult, vagy elveszett az aktív utazás): ennyi idő után végleges.
+ * Bejelentkezve a szerver ennél jóval hamarabb lezárja a mért érkezésből.
+ */
+const STALE_PENDING_S = 6 * 3600;
+{
+  const own = new Set(active ? [active.id, active.loopPlan?.pendingId].filter(Boolean) : []);
+  const now = Date.now() / 1000;
+  if (rides.some((r) => r.pending && !own.has(r.id) && now - r.boardedAt > STALE_PENDING_S)) {
+    rides = rides.map((r) => (r.pending && !own.has(r.id) && now - r.boardedAt > STALE_PENDING_S ? { ...r, pending: null, endedBy: r.endedBy ?? "terminus", synced: false } : r));
+    write(RIDES_KEY, rides);
+  }
+}
 
 function setDeleted(next: string[]) {
   deleted = next.slice(-1000);
@@ -199,6 +244,32 @@ export function getActiveRide(): ActiveRide | null {
 export function startRide(r: Omit<ActiveRide, "id" | "destIdx">): ActiveRide {
   const ride: ActiveRide = { ...r, id: crypto.randomUUID(), destIdx: null };
   setActive(ride);
+  // Felszálláskor azonnal a naplóba (és a szerverre) kerül: a lezárást a szerver is elvégzi.
+  savePending([
+    {
+      id: ride.id,
+      serviceDate: ride.serviceDate,
+      vehicleId: ride.vehicleId,
+      tripId: ride.tripId,
+      route: ride.route,
+      headsign: ride.headsign,
+      color: ride.color,
+      text: ride.text,
+      boardedAt: ride.boardedAt,
+      alightedAt: null,
+      fromStopId: ride.fromStopId,
+      fromStopName: ride.fromStopName,
+      toStopId: null,
+      toStopName: null,
+      stops: null,
+      distanceM: null,
+      delayAtBoardS: ride.delayAtBoardS,
+      delayAtAlightS: null,
+      detected: ride.detected,
+      chainId: ride.chainId ?? null,
+      transferFrom: ride.transferFrom ?? null,
+    },
+  ]);
   return ride;
 }
 
@@ -217,10 +288,14 @@ function closedRide(a: ActiveRide, end: RideEnd, chainId: string | null): Stored
     boardNear: _near,
     fromConfirmed: _conf,
     withBus: _with,
+    transfer: _transfer,
     ...rest
   } = a;
   return { ...rest, ...end, chainId, pending: null, updatedAt: nowS(), synced: false };
 }
+
+/** Amit az utas menet közben maga javított, azt az élő lezárás nem írja felül. */
+const editedByUser = (id: string) => rides.some((r) => r.id === id && !r.pending && r.editedAt != null);
 
 /** Az utazás (és körbeutazásnál a tervezett következő menet) előre felvett bejegyzései. */
 const pendingIdsOf = (a: ActiveRide) => [a.id, a.loopPlan?.pendingId].filter((x): x is string => Boolean(x));
@@ -273,7 +348,7 @@ export function abandonRide() {
 
 /** A leszállás helye ezen a meneten (egy előre megadott körbeutazás helyett). */
 export function setDestination(idx: number) {
-  if (active) setActive({ ...active, destIdx: idx, destStopId: null, destStopName: null, loopPlan: null });
+  if (active) setActive({ ...active, destIdx: idx, destStopId: null, destStopName: null, loopPlan: null, transfer: active.transfer?.stopIdx === idx ? active.transfer : null });
 }
 
 /** A felszállás helye és a késés akkor derül ki, amikor a menet adatai megérkeznek. */
@@ -284,6 +359,11 @@ export function patchActiveRide(patch: Partial<Omit<ActiveRide, "id">>) {
 /** Utazás vége: a napló elejére kerül, és bejelentkezve feltöltődik. */
 export function finishRide(end: RideEnd): Ride | null {
   if (!active) return null;
+  if (editedByUser(active.id)) {
+    const kept = rides.find((r) => r.id === active?.id) ?? null;
+    setActive(null);
+    return kept;
+  }
   const ride = closedRide(active, end, active.chainId ?? null);
   setActive(null);
   setRides([ride, ...rides.filter((x) => x.id !== ride.id)]);
@@ -322,7 +402,7 @@ function nextLegRide(next: NextLeg, base: { serviceDate: string; vehicleId: stri
 export function continueRide(end: RideEnd, next: NextLeg, dest: LoopPlan | null): ActiveRide | null {
   if (!active) return null;
   const chainId = active.chainId ?? active.id;
-  const done = closedRide(active, end, chainId);
+  const done = editedByUser(active.id) ? (rides.find((r) => r.id === active?.id) as StoredRide) : closedRide(active, end, chainId);
   const ride = nextLegRide(next, { serviceDate: active.serviceDate, vehicleId: active.vehicleId, detected: active.detected, chainId, leg: (active.leg ?? 1) + 1 }, dest);
   rides = [done, ...rides.filter((x) => x.id !== done.id)].slice(0, MAX_LOCAL);
   write(RIDES_KEY, rides);
@@ -359,8 +439,8 @@ export function patchRides(patches: Readonly<Record<string, Partial<Omit<Ride, "
   void syncRides();
 }
 
-/** Javítható-e az utazás: bármikor, kivéve amíg még tart. */
-export const canFixRide = (legs: readonly Ride[]) => legs.length > 0 && legs.every((r) => !r.pending);
+/** Javítható-e az utazás: bármikor (menet közben is). */
+export const canFixRide = (legs: readonly Ride[]) => legs.length > 0;
 
 /**
  * Utólagos javítás: hol szállt fel és le. Körbeutazásnál az egész út egyszerre
@@ -373,7 +453,7 @@ export function fixRide(legIds: readonly string[], fixes: Readonly<Record<string
   const editedAt = nowS();
   setRides(
     rides
-      .map((r) => (ids.has(r.id) ? { ...r, ...(fixes[r.id] ?? {}), editedAt, updatedAt: editedAt, synced: false } : r))
+      .map((r) => (ids.has(r.id) ? { ...r, ...(fixes[r.id] ?? {}), pending: null, editedAt, updatedAt: editedAt, synced: false } : r))
       .sort((a, b) => b.boardedAt - a.boardedAt),
   );
   void syncRides();
@@ -436,6 +516,8 @@ export function cancelRide() {
 }
 
 export async function deleteRide(id: string) {
+  // a még tartó utazás törlése: az utazás is véget ér (különben a következő mentés visszahozná)
+  if (active?.id === id) setActive(null);
   const wasSynced = rides.some((r) => r.id === id && r.synced);
   setRides(rides.filter((r) => r.id !== id));
   if (!wasSynced && !getSession()) return;
@@ -510,4 +592,32 @@ if (typeof window !== "undefined") {
     setActive(null);
     setRides(rides.filter((r) => !r.synced));
   });
+}
+
+/**
+ * Átszállással összekapcsolt utak (egy út: `groupJourneys` eleme): az átszállás
+ * utáni út a `transferFrom`-mal az előzőhöz kötődik. Legújabb elöl.
+ */
+export function linkTransfers(journeys: readonly Ride[][]): Ride[][][] {
+  const owner = new Map<string, number>();
+  journeys.forEach((j, i) => j.forEach((r) => owner.set(r.id, i)));
+  const parent = journeys.map((j) => owner.get(j[0].transferFrom ?? "") ?? null);
+  const child = new Map<number, number>();
+  parent.forEach((p, i) => {
+    if (p != null && p !== i && !child.has(p)) child.set(p, i);
+  });
+  const out: Ride[][][] = [];
+  const used = new Set<number>();
+  journeys.forEach((_, i) => {
+    const p = parent[i];
+    if (p != null && child.get(p) === i) return;
+    const chain: Ride[][] = [];
+    for (let k: number | undefined = i; k != null && !used.has(k); k = child.get(k)) {
+      used.add(k);
+      chain.push(journeys[k]);
+    }
+    out.push(chain);
+  });
+  const last = (c: Ride[][]) => c[c.length - 1][0].boardedAt;
+  return out.sort((a, b) => last(b) - last(a));
 }

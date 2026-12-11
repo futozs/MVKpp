@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import type { LiveVehicle } from "@/types";
 import { useGeo } from "@/context/GeoContext";
 import { serverNow, useServerClockVersion } from "@/lib/realtime";
-import { abandonRide, canFixRide, extendRideLive, getActiveRide, journeyOf, startRide, syncRides, useActiveRide, useRides, type Ride } from "@/lib/rides";
+import { abandonRide, canFixRide, extendRideLive, getActiveRide, journeyOf, startRide, syncRides, useActiveRide, useRides, type Ride, type TransferPick } from "@/lib/rides";
 import { serviceNow } from "@/lib/serviceDay";
 import { BoardingPrompt, endedOnItsOwn, RideSavedNote } from "./BoardingPrompt";
 import { RideAddSheet } from "./RideAddSheet";
 import { RideFixSheet } from "./RideFixSheet";
 import { RidePanel } from "./RidePanel";
 import { fetchContinuation } from "./RideTurn";
+import { TransferNote } from "./TransferNote";
 import { useBoardingDetector, type BoardingSpot } from "./useBoardingDetector";
 
 const SAVED_NOTE_MS = 8000;
@@ -60,10 +61,13 @@ export function boardVehicle(info: BoardInfo, detected: "auto" | "manual", since
 export function RideLayer({
   vehicles,
   followingTripId,
+  watchedNames,
   onFollow,
   onStopFollow,
 }: {
   vehicles: LiveVehicle[];
+  /** a figyelt megállók nevei (átszállásnál elöl) */
+  watchedNames: ReadonlySet<string>;
   /** a térkép épp ezt a menetet követi */
   followingTripId: string | null;
   onFollow: (tripId: string, vehicleId: string) => void;
@@ -77,6 +81,8 @@ export function RideLayer({
   const saved = savedState?.ride ?? null;
   const setSaved = (r: Ride | null) => setSavedState(r ? { ride: r, atLoop: false } : null);
   const [looping, setLooping] = useState(false);
+  /** menet közben választott átszállás: a lezárt utazás és a csatlakozás */
+  const [transferNext, setTransferNext] = useState<{ from: Ride; pick: TransferPick } | null>(null);
   const [fixing, setFixing] = useState<{ legs: Ride[]; initial: "from" | "to" } | null>(null);
   /** a végállomáson lezárt út folytatása utólag (a buszon maradt) */
   const [continuing, setContinuing] = useState<Ride[] | null>(null);
@@ -124,8 +130,12 @@ export function RideLayer({
           ride={ride}
           position={watching ? geo.position : null}
           following={followingTripId === ride.tripId}
+          watchedNames={watchedNames}
           onFinished={(r, info) => {
-            setSavedState({ ride: r, atLoop: info.atLoopTerminus });
+            if (info.transfer) {
+              setTransferNext({ from: r, pick: info.transfer });
+              setSavedState(null);
+            } else setSavedState({ ride: r, atLoop: info.atLoopTerminus });
             onStopFollow();
           }}
           onCancel={onStopFollow}
@@ -143,7 +153,35 @@ export function RideLayer({
           onNo={detector.dismiss}
         />
       ) : null}
-      {saved && !ride ? (
+      {transferNext && !ride ? (
+        <TransferNote
+          from={transferNext.from}
+          pick={transferNext.pick}
+          onBoard={() => {
+            const { from, pick } = transferNext;
+            setTransferNext(null);
+            const r = startRide({
+              tripId: pick.tripId,
+              vehicleId: pick.vehicleId ?? "",
+              route: pick.route,
+              color: pick.color,
+              text: pick.text,
+              headsign: pick.headsign,
+              serviceDate: from.serviceDate,
+              boardedAt: Math.round(serverNow()),
+              fromIdx: null,
+              fromStopId: pick.stopId,
+              fromStopName: pick.stopName,
+              delayAtBoardS: null,
+              detected: "manual",
+              transferFrom: from.id,
+            });
+            onFollow(r.tripId, r.vehicleId);
+          }}
+          onClose={() => setTransferNext(null)}
+        />
+      ) : null}
+      {saved && !ride && !transferNext ? (
         <RideSavedNote
           ride={saved}
           onClose={() => setSaved(null)}

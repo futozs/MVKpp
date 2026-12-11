@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Cloud, CloudOff, Map as MapIcon, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Cloud, CloudOff, Map as MapIcon, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import { journeyDelay, rideStats } from "@mvk/core/rideStats";
 import { ChartFrame } from "@/components/charts/Charts";
 import { RouteTile } from "@/components/transit/RouteTile";
 import { delayLabel, delayTone } from "@/components/transit/DelayBar";
 import { getSession } from "@/lib/account";
 import { Button } from "@/components/ui/button";
-import { canFixRide, deleteRide, groupJourneys, syncRides, useRides, type Ride } from "@/lib/rides";
+import { canFixRide, deleteRide, groupJourneys, linkTransfers, syncRides, useRides, type Ride } from "@/lib/rides";
 import { RideAddSheet } from "./RideAddSheet";
 import { RideFixSheet } from "./RideFixSheet";
 import { RideStatsView } from "./RideStatsView";
@@ -42,6 +42,7 @@ export function RidesPanel() {
   }, []);
 
   const journeys = useMemo(() => groupJourneys(rides), [rides]);
+  const trips = useMemo(() => linkTransfers(journeys), [journeys]);
   const s = useMemo(() => rideStats(journeys), [journeys]);
   const unsynced = (rides as (Ride & { synced?: boolean })[]).filter((r) => !r.synced).length;
 
@@ -78,14 +79,23 @@ export function RidesPanel() {
 
           <ChartFrame title="Utazások" hint="A legutóbbi elöl">
             <ul className="divide-y divide-border/60">
-              {journeys.slice(0, 200).map((legs) => {
-                const last = legs[legs.length - 1];
-                const onFix = canFixRide(legs) ? () => setFixing(legs) : undefined;
-                // Körbeutazásként bármikor meghosszabbítható, ha a menet vagy a vonal fordulóhurkos
-                const loopable = !last.pending && (Boolean(last.loopEnd) || loopRoutes.has(last.route));
-                const onExtend = loopable ? () => setAdding(legs) : undefined;
-                return <JourneyRow key={legs[0].id} legs={legs} onFix={onFix} onExtend={onExtend} />;
-              })}
+              {trips.slice(0, 200).map((chain) => (
+                <li key={chain[0][0].id} className="py-2.5">
+                  {chain.map((legs, i) => {
+                    const last = legs[legs.length - 1];
+                    const onFix = canFixRide(legs) ? () => setFixing(legs) : undefined;
+                    // Körbeutazásként bármikor meghosszabbítható, ha a menet vagy a vonal fordulóhurkos
+                    const loopable = Boolean(last.loopEnd) || loopRoutes.has(last.route);
+                    const onExtend = loopable ? () => setAdding(legs) : undefined;
+                    return (
+                      <div key={legs[0].id}>
+                        {i > 0 ? <TransferGap prev={chain[i - 1]} next={legs} /> : null}
+                        <JourneyRow legs={legs} onFix={onFix} onExtend={onExtend} />
+                      </div>
+                    );
+                  })}
+                </li>
+              ))}
             </ul>
           </ChartFrame>
         </>
@@ -128,6 +138,20 @@ function DelayFacts({ legs }: { legs: Ride[] }) {
   );
 }
 
+/** Két összekapcsolt út között: hol és mennyi idő alatt szállt át. */
+function TransferGap({ prev, next }: { prev: Ride[]; next: Ride[] }) {
+  const a = prev[prev.length - 1];
+  const b = next[0];
+  const wait = a.alightedAt != null ? Math.max(0, Math.round((b.boardedAt - a.alightedAt) / 60)) : null;
+  return (
+    <p className="my-1 ml-[3.75rem] flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
+      <ArrowRightLeft className="h-3 w-3 text-primary" aria-hidden />
+      átszállás{b.fromStopName ? ` · ${b.fromStopName}` : ""}
+      {wait != null ? ` · ${wait} perc` : ""}
+    </p>
+  );
+}
+
 /** Egy út: egy menet, vagy körbeutazásnál az ülve maradva megtett menetek együtt. */
 function JourneyRow({ legs, onFix, onExtend }: { legs: Ride[]; onFix?: () => void; onExtend?: () => void }) {
   const first = legs[0];
@@ -139,7 +163,7 @@ function JourneyRow({ legs, onFix, onExtend }: { legs: Ride[]; onFix?: () => voi
   const routes = [...new Map(legs.map((r) => [r.route, r])).values()];
   const what = loop ? "Körbeutazás" : "Utazás";
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    <div className="flex items-center gap-3">
       {/* minden sorban ugyanakkora csempe (körbeutazásnál is), több vonalnál egymás alatt */}
       <span className="flex w-12 shrink-0 flex-col items-start gap-1">
         {routes.map((r) => (
@@ -176,7 +200,6 @@ function JourneyRow({ legs, onFix, onExtend }: { legs: Ride[]; onFix?: () => voi
           {meters ? <span>{nf.format(meters / 1000)} km</span> : null}
           <DelayFacts legs={legs} />
           {legs.every((r) => r.detected === "later") ? <span className="rounded bg-muted px-1">utólag</span> : null}
-          {legs.some((r) => r.pending) ? <span className="rounded bg-primary/15 px-1 font-semibold text-primary">úton</span> : null}
         </p>
       </div>
       <span className="flex shrink-0 items-center">
@@ -199,6 +222,6 @@ function JourneyRow({ legs, onFix, onExtend }: { legs: Ride[]; onFix?: () => voi
           <Trash2 className="h-4 w-4" />
         </IconAction>
       </span>
-    </li>
+    </div>
   );
 }

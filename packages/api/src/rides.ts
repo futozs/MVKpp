@@ -45,11 +45,13 @@ const routes: Route[] = [
     const now = Date.now() / 1000;
     const ok = b.rides.filter((r): r is RideIn => isRide(r, now));
     for (const r of ok) {
-      // Két eszköz (vagy egy régi példány) ütközésénél a később módosított nyer.
+      // Két eszköz (vagy egy régi példány) ütközésénél a később módosított nyer; a szerveren
+      // (a worker által) már lezárt utazást egy még nyitott példány nem nyitja újra.
       await getPool().query(
         `INSERT INTO ride (user_id, ride_id, boarded_at, data) VALUES ($1, $2, to_timestamp($3), $4)
          ON CONFLICT (user_id, ride_id) DO UPDATE SET data = EXCLUDED.data, boarded_at = EXCLUDED.boarded_at, updated_at = now()
-         WHERE COALESCE((EXCLUDED.data->>'updatedAt')::numeric, 0) >= COALESCE(CASE WHEN jsonb_typeof(ride.data->'updatedAt') = 'number' THEN (ride.data->>'updatedAt')::numeric END, 0)`,
+         WHERE COALESCE((EXCLUDED.data->>'updatedAt')::numeric, 0) >= COALESCE(CASE WHEN jsonb_typeof(ride.data->'updatedAt') = 'number' THEN (ride.data->>'updatedAt')::numeric END, 0)
+           AND NOT (EXCLUDED.data->>'pending' = 'true' AND ride.data->>'pending' IS DISTINCT FROM 'true')`,
         [u.id, r.id, r.boardedAt, JSON.stringify(r)],
       );
     }

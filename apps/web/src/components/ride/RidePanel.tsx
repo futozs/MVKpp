@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, ChevronUp, Crosshair, Flag, LogOut, MapPin, Pencil, Repeat, TrafficCone, Undo2, X } from "lucide-react";
+import { ArrowRightLeft, ChevronDown, ChevronUp, Crosshair, LogOut, MapPin, Pencil, Repeat, TrafficCone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RouteTile } from "@/components/transit/RouteTile";
 import { delayLabel, delayTone } from "@/components/transit/DelayBar";
 import { trafficColor } from "@/components/map/trafficColor";
 import { cn } from "@/lib/utils";
-import { abandonRide, cancelRide, continueRide, dropPending, finishRide, hasPending, patchActiveRide, savePending, setDestination, type ActiveRide, type LoopPlan, type Ride, type RideEndedBy } from "@/lib/rides";
+import { abandonRide, cancelRide, continueRide, dropPending, finishRide, hasPending, patchActiveRide, savePending, setDestination, type ActiveRide, type LoopPlan, type Ride, type RideEndedBy, type TransferPick, type TransferPlan } from "@/lib/rides";
 import type { GeoPosition } from "@/hooks/useGeolocation";
 import { alightAt, boardAt, currentStopIdx, nearestDelayS, stopTimes, type RideStopTime } from "@mvk/core/rides";
 import { plannedTurnDecision } from "@mvk/core/loops";
@@ -16,6 +16,7 @@ import { RideSetup, type SetupStep } from "./RideSetup";
 import { distM, pathLengthM, tripDetailUrl, useTripLive, type TripDetail, type TripLive } from "./useTripLive";
 import { useTrafficAhead, type TrafficAhead } from "./useTrafficAhead";
 import { StopChoiceList } from "./StopChoiceList";
+import { hm as hmT, OptionRow, TransferPicker, useTransferOptions } from "./TransferPicker";
 import { serverNow, useServerClockVersion } from "@/lib/realtime";
 import { displayVehicleId, RIDE_PROXIMITY, rideModeOf, VEHICLE_WORDS } from "@/lib/modes";
 
@@ -32,8 +33,11 @@ const HM = new Intl.DateTimeFormat("hu-HU", { timeZone: "Europe/Budapest", hour:
 const hm = (unix: number) => HM.format(new Date(unix * 1000));
 const minText = (s: number) => `${Math.max(1, Math.round(s / 60))} perc`;
 
-/** Lezárás után: a végállomásán ért-e véget, és az fordulóhurok (onnan körbe lehet még utazni). */
-export type FinishInfo = { atLoopTerminus: boolean };
+/**
+ * Lezárás után: a végállomásán ért-e véget, és az fordulóhurok (onnan körbe lehet még utazni);
+ * és ha átszállást választott, mivel megy tovább.
+ */
+export type FinishInfo = { atLoopTerminus: boolean; transfer: TransferPick | null };
 
 /**
  * Felszállás után: hol jár a busz, mennyit késik, mennyit késhet, hol áll a
@@ -48,11 +52,14 @@ export function RidePanel({
   ride,
   position,
   following,
+  watchedNames,
   onFinished,
   onCancel,
   onRefollow,
 }: {
   ride: ActiveRide;
+  /** a figyelt megállók nevei (az átszállásnál elöl) */
+  watchedNames: ReadonlySet<string>;
   position: GeoPosition | null;
   /** a térkép épp ezt a buszt követi */
   following: boolean;
@@ -79,6 +86,8 @@ export function RidePanel({
   const [step, setStep] = useState<SetupStep | null>(null);
   /** „Korábban leszálltam”: a már elhagyott megállók közül */
   const [alightPicker, setAlightPicker] = useState(false);
+  /** átszállás választása (megálló, majd a csatlakozás) */
+  const [transferOpen, setTransferOpen] = useState(false);
   const [awaySnooze, setAwaySnooze] = useState(0);
   const [awayAsk, setAwayAsk] = useState(false);
   const listRef = useRef<HTMLOListElement>(null);
@@ -107,14 +116,19 @@ export function RidePanel({
       abandonRide();
       return;
     }
+    const transfer = ride.transfer && atIdx === ride.transfer.stopIdx ? ride.transfer.pick : null;
     const r = finishRide(fields);
-    if (r) onFinished(r, { atLoopTerminus: trip.loopEnd && Math.max(atIdx, fromIdx) >= lastIdx });
+    if (r) onFinished(r, { atLoopTerminus: trip.loopEnd && Math.max(atIdx, fromIdx) >= lastIdx, transfer });
   };
 
   // Előre felvétel: megvan a fel- és leszállás, a menet már most a naplóba kerül.
   const nextLeg = usePlannedNextLeg(plan);
   useEffect(() => {
     if (!trip?.stops.length || needsFrom || turn || alightPicker) return;
+    if (ride.destIdx == null && !plan) {
+      savePending([pendingLeg(ride, null, ride.chainId ?? null)]);
+      return;
+    }
     if (ride.destIdx != null) {
       savePending([pendingLeg(ride, endFields(ride, trip, times, ride.destIdx, "dest", null), ride.chainId ?? null)]);
       if (ride.loopPlan?.pendingId) dropPending([ride.loopPlan.pendingId]);
@@ -126,6 +140,20 @@ export function RidePanel({
     savePending(nextLeg && plan.pendingId ? [head, { ...nextLeg, id: plan.pendingId, chainId, vehicleId: ride.vehicleId, detected: ride.detected }] : [head]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip, times, ride.fromIdx, ride.destIdx, plan, nextLeg, needsFrom, turn, alightPicker]);
+
+  // Átszállás után: a felszállás megállója már ismert (ahol az előző buszról átszállt).
+  useEffect(() => {
+    if (!trip?.stops.length || ride.fromConfirmed || !ride.fromStopId) return;
+    const idx = trip.stops.findIndex((s) => s.id === ride.fromStopId);
+    if (idx >= 0 && idx < lastIdx) pickFrom(idx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trip?.stops]);
+
+  // Átszállásnál a busz még nem biztos (csak a tipp): amint élőben látszik, az a valódi.
+  const liveVehicleId = trip?.vehicle?.id ?? null;
+  useEffect(() => {
+    if (ride.transferFrom && liveVehicleId && liveVehicleId !== ride.vehicleId) patchActiveRide({ vehicleId: liveVehicleId });
+  }, [ride.transferFrom, ride.vehicleId, liveVehicleId]);
 
   // Régi (automatikus körbeutazós) utazás fordulás közben: körbeutazásként visszük tovább.
   useEffect(() => {
@@ -149,7 +177,7 @@ export function RidePanel({
   // Vége: a busz elérte a kijelölt leszállóhelyet (vagy a menet lezárult). Körbeutazásnál a
   // végállomáson nem zárul: a busz következő menetével folytatjuk (lásd lent).
   useEffect(() => {
-    if (!trip?.run || needsFrom || turn || setup || alightPicker) return;
+    if (!trip?.run || needsFrom || turn || setup || alightPicker || transferOpen) return;
     const done = trip.run.status !== "running" && passed > fromIdx;
     if (ride.destIdx != null) {
       if (passed >= ride.destIdx || done) finish(ride.destIdx, "dest", null);
@@ -160,7 +188,7 @@ export function RidePanel({
     const arrivedAt = trip.run.actualEnd ?? times.get(lastIdx)?.arr ?? now;
     patchActiveRide({ turn: { arrivedAt, atIdx: lastIdx, terminusName: trip.stops[lastIdx]?.name ?? "végállomás" } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trip, passed, ride.destIdx, plan, turn, needsFrom, setup, alightPicker, clockReady]);
+  }, [trip, passed, ride.destIdx, plan, turn, needsFrom, setup, alightPicker, transferOpen, clockReady]);
 
   // Körbeutazás a végállomáson: a busz indulásakor folytatjuk (a telefon helyétől függetlenül).
   useEffect(() => {
@@ -219,7 +247,12 @@ export function RidePanel({
     setStep(null);
   };
   const pickLoop = (p: LoopPlan) => {
-    patchActiveRide({ loopPlan: p, destIdx: null, destStopId: null, destStopName: null });
+    patchActiveRide({ loopPlan: p, destIdx: null, destStopId: null, destStopName: null, transfer: null });
+    setStep(null);
+  };
+  const pickTransfer = (t: TransferPlan) => {
+    patchActiveRide({ destIdx: t.stopIdx, transfer: t, loopPlan: null, destStopId: null, destStopName: null });
+    setTransferOpen(false);
     setStep(null);
   };
   const pickTo = (idx: number) => {
@@ -235,6 +268,9 @@ export function RidePanel({
     finish(Math.max(currentStopIdx(trip.stops, passed, fresh ?? busPos, px.atStop), fromIdx), "user", Math.round(serverNow()));
   };
 
+  const sched = (idx: number) => trip?.stops[idx]?.schedTs ?? 0;
+  const expectedAt = (idx: number) => sched(idx) + (trip?.forecast.get(idx)?.delayS ?? trip?.delayS ?? 0);
+
   return (
     <motion.aside
       initial={reduce ? false : { opacity: 0, y: 16 }}
@@ -247,19 +283,15 @@ export function RidePanel({
       <header className="flex items-start gap-3 px-4 pb-3 pt-3.5">
         <RouteTile short={trainNo ? `${ride.route} ${trainNo}` : ride.route} color={ride.color} text={ride.text} size="lg" />
         <div className="min-w-0 flex-1">
-          {(ride.leg ?? 1) > 1 ? (
-            <p className="mb-0.5 flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-wide text-primary">
-              <Repeat className="h-3 w-3" aria-hidden /> Körbeutazás · {ride.leg}. menet
-            </p>
-          ) : null}
-          <p className="truncate text-sm font-bold tracking-tight">{ride.headsign}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
-            <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono font-bold text-primary">{displayVehicleId(ride.vehicleId)}</span>
-            <span className="text-muted-foreground">most</span>
-            <span className={cn("font-mono font-semibold", delayTone(trip?.delayS))}>{trip ? delayLabel(trip.delayS) : "…"}</span>
-            {trip?.vehicle?.speed != null ? <span className="font-mono text-muted-foreground">{Math.round(trip.vehicle.speed * 3.6)} km/h</span> : null}
+          <p className="truncate text-sm font-bold tracking-tight">
+            {(ride.leg ?? 1) > 1 ? <Repeat className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-primary" aria-label={`Körbeutazás, ${ride.leg}. menet`} /> : null}
+            {ride.headsign}
           </p>
-          {from && !setup && !turn ? (
+          <p className="mt-1 flex items-center gap-2 text-xs">
+            {ride.vehicleId ? <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono font-bold text-primary">{displayVehicleId(ride.vehicleId)}</span> : null}
+            <span className={cn("font-mono font-semibold", delayTone(trip?.delayS))}>{trip ? delayLabel(trip.delayS) : "…"}</span>
+          </p>
+          {from && !setup && !turn && !transferOpen ? (
             <button
               type="button"
               onClick={() => setStep("from")}
@@ -267,7 +299,7 @@ export function RidePanel({
             >
               <MapPin className="h-3 w-3 shrink-0" aria-hidden />
               <span className="truncate">
-                Felszállás: <span className="font-semibold text-foreground">{from.name}</span> · {hm(ride.boardedAt)}
+                Felszállás: <span className="font-semibold text-foreground">{from.name}</span>
               </span>
               <Pencil className="h-3 w-3 shrink-0 opacity-60 group-hover:opacity-100" aria-label="Felszállás helyének módosítása" />
             </button>
@@ -279,7 +311,7 @@ export function RidePanel({
               <Crosshair />
             </Button>
           )}
-          {setup ? null : (
+          {setup || transferOpen ? null : (
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? "Kinyitás" : "Összecsukás"}>
               {collapsed ? <ChevronUp /> : <ChevronDown />}
             </Button>
@@ -294,6 +326,15 @@ export function RidePanel({
             <CancelButton words={words} onCancel={onCancel} />
           </footer>
         </>
+      ) : transferOpen ? (
+        <TransferPicker
+          trip={trip}
+          lo={Math.max(passed, fromIdx)}
+          watchedNames={watchedNames}
+          initialIdx={ride.transfer && ride.transfer.stopIdx > passed ? ride.transfer.stopIdx : null}
+          onPick={pickTransfer}
+          onBack={() => setTransferOpen(false)}
+        />
       ) : setup ? (
         <>
           <RideSetup
@@ -308,7 +349,12 @@ export function RidePanel({
             onDest={pickDest}
             onLoop={pickLoop}
           />
-          <footer className="flex justify-end border-t border-border/70 px-4 py-2.5">
+          <footer className="flex justify-end gap-2 border-t border-border/70 px-4 py-2.5">
+            {setup === "to" ? (
+              <Button variant="outline" onClick={() => setTransferOpen(true)}>
+                <ArrowRightLeft /> Átszállás
+              </Button>
+            ) : null}
             <CancelButton words={words} onCancel={onCancel} />
           </footer>
         </>
@@ -319,7 +365,6 @@ export function RidePanel({
           {awayAsk && !turn ? (
             <div role="alert" className="mx-4 mb-3 rounded-xl border border-late/40 bg-late/10 px-3 py-2.5">
               <p className="text-sm font-bold">Már nem vagy a buszon?</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">Percek óta messze vagy tőle. Amíg nem válaszolsz, az utazás megy tovább a kijelölt leszállóhelyig.</p>
               <div className="mt-2 flex gap-2">
                 <Button
                   size="sm"
@@ -350,32 +395,31 @@ export function RidePanel({
             <TurnCard turn={turn} plan={plan} cont={cont} onAlight={() => finish(turn.atIdx, "user", turn.arrivedAt)} />
           ) : plan ? (
             <div className="mx-4 mb-3 rounded-xl border border-primary/35 bg-primary/10 px-3 py-2.5">
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-primary">
-                <Repeat className="h-3.5 w-3.5" aria-hidden /> Körbeutazás · {trip.stops[lastIdx]?.name}
-              </p>
-              <p className="mt-0.5 text-sm font-bold">{plan.stopName ? `Leszállás: ${plan.stopName}` : "A végállomáson a buszon maradsz"}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {plan.stopName ? "a busz következő menetén  ha odaértél, magától lezárom" : "a leszállást a következő menet indulása után adhatod meg"}
+              <p className="flex items-center gap-1.5 text-sm font-bold">
+                <Repeat className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+                <span className="truncate">{plan.stopName ? `Körbe, leszállás: ${plan.stopName}` : `Körbeutazás · ${trip.stops[lastIdx]?.name}`}</span>
               </p>
               {worst ? <TrafficLine t={worst} trip={trip} /> : null}
               <PlanActions onChange={() => setStep("to")} />
             </div>
-          ) : dest ? (
+          ) : ride.transfer && dest ? (
+            <TransferCard
+              trip={trip}
+              plan={ride.transfer}
+              arriveAt={expectedAt(ride.transfer.stopIdx)}
+              worst={worst}
+              onChange={() => setTransferOpen(true)}
+              onDrop={() => patchActiveRide({ transfer: null })}
+            />
+          ) : dest && ride.destIdx != null ? (
             <div className="mx-4 mb-3 rounded-xl border border-primary/35 bg-primary/10 px-3 py-2.5">
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-primary">
-                <Flag className="h-3.5 w-3.5" /> Leszállás
+              <p className="flex items-baseline justify-between gap-3">
+                <span className="truncate text-sm font-bold">Leszállás: {dest.name}</span>
+                <span className={cn("shrink-0 font-mono text-sm font-bold tabular-nums", delayTone(destFc?.delayS ?? trip.delayS))}>{hm(expectedAt(ride.destIdx))}</span>
               </p>
-              <p className="mt-0.5 truncate text-sm font-bold">{dest.name}</p>
-              <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-xs text-muted-foreground">
-                <span>
-                  várhatóan <span className="font-mono text-sm font-bold text-foreground">{hm(dest.schedTs + (destFc?.delayS ?? trip.delayS ?? 0))}</span>
-                </span>
-                {destFc && destFc.upperS - destFc.delayS >= 60 ? (
-                  <span>
-                    legkésőbb <span className="font-mono font-semibold text-late">{hm(dest.schedTs + destFc.upperS)}</span>
-                  </span>
-                ) : null}
-                {remaining != null ? <span>még {remaining} megálló</span> : null}
+              <p className="mt-0.5 flex justify-between gap-3 text-xs text-muted-foreground">
+                <span>{remaining != null ? `még ${remaining} megálló` : null}</span>
+                <span className="font-mono tabular-nums">menetrend {dest.schedTime}</span>
               </p>
               {worst ? <TrafficLine t={worst} trip={trip} /> : null}
               <PlanActions onChange={() => setStep("to")} onLoop={trip.loopEnd ? () => setStep("loop") : undefined} />
@@ -387,7 +431,7 @@ export function RidePanel({
           {collapsed || turn ? null : (
             <ol ref={listRef} className="min-h-0 flex-1 overflow-y-auto border-t border-border/70 px-2 py-2">
               {trip.stops.map((s) => (
-                <StopRow key={s.idx} s={s} trip={trip} passed={passed} ride={ride} jam={trafficByIdx.get(s.idx - 1)} />
+                <StopRow key={s.idx} s={s} trip={trip} passed={passed} ride={ride} jam={trafficByIdx.get(s.idx - 1)} onEarlier={() => setAlightPicker(true)} />
               ))}
             </ol>
           )}
@@ -397,8 +441,8 @@ export function RidePanel({
               <LogOut /> {turn ? `Leszálltam (${turn.terminusName})` : "Leszálltam"}
             </Button>
             {turn ? null : (
-              <Button variant="ghost" onClick={() => setAlightPicker(true)} title="Már korábban leszálltam  kijelölöm, hol">
-                <Undo2 /> Korábban
+              <Button variant="outline" onClick={() => setTransferOpen(true)}>
+                <ArrowRightLeft /> Átszállás
               </Button>
             )}
             <CancelButton words={words} onCancel={onCancel} />
@@ -406,6 +450,63 @@ export function RidePanel({
         </>
       )}
     </motion.aside>
+  );
+}
+
+/** A kiválasztott átszállás: mikor érsz oda, és a csatlakozás élőben (átszállási idő, esély). */
+function TransferCard({
+  trip,
+  plan,
+  arriveAt,
+  worst,
+  onChange,
+  onDrop,
+}: {
+  trip: TripLive;
+  plan: TransferPlan;
+  arriveAt: number;
+  worst: TrafficAhead | null;
+  onChange: () => void;
+  onDrop: () => void;
+}) {
+  const data = useTransferOptions(trip.tripId, plan.stopId);
+  const pick = plan.pick;
+  const live = pick && data && data !== "error" ? data.options.find((o) => o.tripId === pick.tripId) : undefined;
+  const arrive = data && data !== "error" ? data.arrive.expectedUnix : arriveAt;
+  return (
+    <div className="mx-4 mb-3 rounded-xl border border-primary/35 bg-primary/10 px-3 py-2.5">
+      <p className="flex items-baseline justify-between gap-3">
+        <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold">
+          <ArrowRightLeft className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+          <span className="truncate">Átszállás: {plan.stopName}</span>
+        </span>
+        <span className="shrink-0 font-mono text-sm font-bold tabular-nums">{hmT(arrive)}</span>
+      </p>
+      {pick ? (
+        <div className="-mx-2 mt-1">
+          {live ? (
+            <OptionRow o={live} alightName={plan.stopName} />
+          ) : data && data !== "error" ? (
+            <p className="px-2 py-1.5 text-xs text-late">
+              A {pick.route} ({hmT(pick.departUnix)}) már nem érhető el.
+            </p>
+          ) : (
+            <p className="px-2 py-1.5 text-xs text-muted-foreground">
+              {pick.route} · {pick.headsign} · {hmT(pick.departUnix)}
+            </p>
+          )}
+        </div>
+      ) : null}
+      {worst ? <TrafficLine t={worst} trip={trip} /> : null}
+      <div className="mt-2 flex gap-2">
+        <Button size="sm" variant="outline" className="flex-1 bg-card" onClick={onChange}>
+          <Pencil /> {pick ? "Másik járat" : "Járat választása"}
+        </Button>
+        <Button size="sm" variant="outline" className="flex-1 bg-card" onClick={onDrop}>
+          Nem szállok át
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -479,7 +580,7 @@ function AlightPicker({
   );
 }
 
-/** A busz előtti legnagyobb dugó a hátralévő úton. */
+/** A busz előtti legnagyobb lassító a hátralévő úton. */
 function TrafficLine({ t, trip }: { t: TrafficAhead; trip: TripLive }) {
   const a = trip.stops[t.fromIdx]?.name;
   const b = trip.stops[t.fromIdx + 1]?.name;
@@ -487,37 +588,41 @@ function TrafficLine({ t, trip }: { t: TrafficAhead; trip: TripLive }) {
     <span className="mt-1.5 flex items-start gap-1.5 text-xs text-foreground">
       <TrafficCone className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: trafficColor(t.level) }} aria-hidden />
       <span>
-        Dugó előtted: {a} → {b}, kb. <span className="font-mono font-semibold">+{minText(t.excessS)}</span>
+        Lassító előtted: {a} → {b}, <span className="font-mono font-semibold">+{minText(t.excessS)}</span>
       </span>
     </span>
   );
 }
 
-function StopRow({ s, trip, passed, ride, jam }: { s: TripLive["stops"][number]; trip: TripLive; passed: number; ride: ActiveRide; jam?: TrafficAhead }) {
+function StopRow({ s, trip, passed, ride, jam, onEarlier }: { s: TripLive["stops"][number]; trip: TripLive; passed: number; ride: ActiveRide; jam?: TrafficAhead; onEarlier: () => void }) {
   const isPassed = s.idx <= passed;
   const isNext = s.idx === passed + 1;
   const fc = trip.forecast.get(s.idx);
   const isDest = ride.destIdx === s.idx;
   const isFrom = ride.fromIdx === s.idx;
-  const canPick = !isPassed && s.idx > (ride.fromIdx ?? 0) && !isDest;
-  const expected = s.schedTs + (fc?.delayS ?? trip.delayS ?? 0);
+  const from = ride.fromIdx ?? 0;
+  const canPick = !isPassed && s.idx > from && !isDest;
+  // már elhagyott megálló a felszállás után: „itt szálltam le” (korábban)
+  const canEarlier = isPassed && s.idx > from;
+  const delay = fc?.delayS ?? trip.delayS;
   return (
     <li data-next={isNext ? "1" : undefined}>
       {jam ? (
-        // a megálló előtti szakaszon áll a forgalom
+        // a megálló előtti szakaszon lassabban halad
         <span className="ml-[4.25rem] flex items-center gap-1.5 py-0.5 text-[10.5px] font-semibold text-muted-foreground">
           <span className="h-3 w-1 rounded-full" style={{ background: trafficColor(jam.level) }} aria-hidden />
-          dugó · kb. +{minText(jam.excessS)}
+          lassító · +{minText(jam.excessS)}
         </span>
       ) : null}
       <button
         type="button"
-        disabled={!canPick}
-        onClick={() => setDestination(s.idx)}
-        title={canPick ? "Itt szállok le" : undefined}
+        disabled={!canPick && !canEarlier}
+        onClick={() => (canEarlier ? onEarlier() : setDestination(s.idx))}
+        title={canPick ? "Itt szállok le" : canEarlier ? "Itt szálltam le" : undefined}
         className={cn(
           "grid w-full grid-cols-[3rem_1rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-1.5 text-left disabled:cursor-default",
-          isPassed ? "opacity-45" : canPick && "hover:bg-accent",
+          isPassed ? "opacity-45" : null,
+          (canPick || canEarlier) && "hover:bg-accent",
           isDest && "bg-primary/10 ring-1 ring-primary/40",
         )}
       >
@@ -527,16 +632,11 @@ function StopRow({ s, trip, passed, ride, jam }: { s: TripLive["stops"][number];
         </span>
         <span className={cn("truncate text-[13px]", isNext && "font-semibold")}>
           {s.name}
-          {isDest ? <span className="ml-1.5 text-[11px] font-semibold text-primary">· itt szállsz le</span> : null}
-          {isFrom ? <span className="ml-1.5 text-[11px] font-semibold text-muted-foreground">· itt szálltál fel</span> : null}
+          {isDest ? <span className="ml-1.5 text-[11px] font-semibold text-primary">· {ride.transfer ? "átszállás" : "leszállás"}</span> : null}
+          {isFrom ? <span className="ml-1.5 text-[11px] font-semibold text-muted-foreground">· felszállás</span> : null}
         </span>
         <span className="text-right font-mono text-xs tabular-nums">
-          {isPassed ? null : (
-            <>
-              <span className={delayTone(fc?.delayS ?? trip.delayS)}>{hm(expected)}</span>
-              {fc && fc.upperS - fc.delayS >= 60 ? <span className="block text-[10px] text-muted-foreground">≤ {hm(s.schedTs + fc.upperS)}</span> : null}
-            </>
-          )}
+          {isPassed ? null : <span className={delayTone(delay)}>{hm(s.schedTs + (delay ?? 0))}</span>}
         </span>
       </button>
     </li>
@@ -573,7 +673,31 @@ function endFields(ride: ActiveRide, trip: TripLive, times: Map<number, RideStop
 }
 
 /** Az előre felvett naplóbejegyzés: a lezárt menet alakja, a végével a megadott leszállásnál. */
-function pendingLeg(ride: ActiveRide, end: ReturnType<typeof endFields>, chainId: string | null): Ride {
+function pendingLeg(ride: ActiveRide, end: ReturnType<typeof endFields> | null, chainId: string | null): Ride {
+  if (!end)
+    return {
+      id: ride.id,
+      serviceDate: ride.serviceDate,
+      vehicleId: ride.vehicleId,
+      tripId: ride.tripId,
+      route: ride.route,
+      headsign: ride.headsign,
+      color: ride.color,
+      text: ride.text,
+      boardedAt: ride.boardedAt,
+      fromStopId: ride.fromStopId,
+      fromStopName: ride.fromStopName,
+      delayAtBoardS: ride.delayAtBoardS,
+      alightedAt: null,
+      toStopId: null,
+      toStopName: null,
+      stops: null,
+      distanceM: null,
+      delayAtAlightS: null,
+      detected: ride.detected,
+      chainId,
+      transferFrom: ride.transferFrom ?? null,
+    };
   return {
     id: ride.id,
     serviceDate: ride.serviceDate,
@@ -596,6 +720,7 @@ function pendingLeg(ride: ActiveRide, end: ReturnType<typeof endFields>, chainId
     loopEnd: end.loopEnd,
     detected: ride.detected,
     chainId,
+    transferFrom: ride.transferFrom ?? null,
     endedBy: "dest",
   };
 }

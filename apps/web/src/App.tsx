@@ -19,7 +19,6 @@ import { RoutePlannerView } from "@/components/routeplanner/RoutePlannerView";
 import { StatsView } from "@/components/stats/StatsView";
 import { ParkingView } from "@/components/parking/ParkingView";
 import { FleetView } from "@/components/fleet/FleetView";
-import { useFleetAlert } from "@/components/fleet/useFleetStatus";
 import { RideLayer } from "@/components/ride/RideLayer";
 import { getActiveRide, useActiveRide } from "@/lib/rides";
 import { NotificationsModal } from "@/components/notifications/NotificationsModal";
@@ -76,7 +75,6 @@ function migrateFilters(saved: Partial<FilterState> & { type?: string }): Filter
 export function App() {
   useAppHeight();
   const liveIncidentCount = useLiveIncidents();
-  const fleetAlert = useFleetAlert();
   const activeRide = useActiveRide();
   // A bekapcsolt közlekedési módok (Beállítások): ezek megállói, vonalai és járművei töltődnek be.
   const enabledModes = useEnabledModes();
@@ -192,6 +190,12 @@ export function App() {
     if (!twinOf.size) return;
     setMonitoredStopIds((prev) => (prev.some((id) => twinOf.has(id)) ? [...new Set(prev.map((id) => twinOf.get(id) ?? id))] : prev));
   }, [stops, stopMerge]);
+
+  // a figyelt megállók nevei: átszállásnál ezek a megállók kerülnek előre (bármelyik oszlopuk)
+  const watchedStopNames = useMemo(() => {
+    const ids = new Set(monitoredStopIds);
+    return new Set(stops.filter((s) => ids.has(s.id)).map((s) => s.name));
+  }, [monitoredStopIds, stops]);
 
   // Másik eszközről szinkronizált figyelt megállók: azonnal átvesszük.
   useStorageRefresh("mvk_monitored_stops", () => {
@@ -411,15 +415,12 @@ export function App() {
             isRefreshing={isRefreshing}
             onManualRefresh={fetchLivePositions}
             monitoredStopsCount={shownMonitoredCount}
-            liveIncidentCount={liveIncidentCount}
-            fleetAlert={fleetAlert}
             onOpenNotifications={() => setNotificationsOpen(true)}
             onOpenAccount={() => setAccountOpen(true)}
           />
           <MobileHeader
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            fleetAlert={fleetAlert}
             vehicleCount={liveVehicles.length}
             lastUpdated={lastUpdated}
             isRefreshing={isRefreshing}
@@ -455,7 +456,7 @@ export function App() {
                   dock={Boolean(focusTripId) && !activeRide}
                 />
 
-                <RideLayer vehicles={liveVehicles} followingTripId={focusTripId} onFollow={handleFocusTrip} onStopFollow={handleExitFocus} />
+                <RideLayer vehicles={liveVehicles} followingTripId={focusTripId} watchedNames={watchedStopNames} onFollow={handleFocusTrip} onStopFollow={handleExitFocus} />
 
                 {focusTripId && !activeRide ? (
                   <FocusDock
@@ -530,7 +531,7 @@ export function App() {
           <MobileTabBar
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            counts={{ monitoredStopsCount: shownMonitoredCount, liveIncidentCount }}
+            counts={{ monitoredStopsCount: shownMonitoredCount }}
           />
 
 
