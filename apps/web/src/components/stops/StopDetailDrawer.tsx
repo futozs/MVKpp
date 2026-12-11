@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { FleetTypeMarks } from "@/components/transit/FleetTypeMarks";
 import { motion, useDragControls, useReducedMotion } from "framer-motion";
 import { Check, Plus, X } from "lucide-react";
 import type { ArrivalItem, Stop, StopArrivalsResponse } from "@/types";
@@ -275,6 +276,7 @@ export function StopDetailDrawer({
                             {arrivalVehicleLabel(arr)}
                           </span>
                         ) : null}
+                        {arr.mode !== "rail" ? <FleetTypeMarks vehicleId={arr.vehicle?.id} /> : null}
                         <span className={cn("font-mono text-[11px] tabular-nums text-muted-foreground", arr.cancelled && "line-through decoration-destructive/70")}>
                           {arr.time}
                         </span>

@@ -4,6 +4,7 @@ import { displayVehicleId } from "@/lib/modes";
 import { vehicleDelay } from "./filter/filterState";
 import { escapeHtml, safeHex } from "./vehicleIcon";
 import { serverNow } from "@/lib/realtime";
+import { fleetTypeOf, fleetTypeText } from "@mvk/core/transit/fleetTypes";
 
 /** A becsült (nem GPS) helyzet magyarázata a buborékban. */
 function estimateNote(raw: LiveVehicle): string | null {
@@ -45,6 +46,7 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
           ? { text: `${delayMin} perc késés${mav}`, tone: "--late" }
           : { text: `${delayMin} perccel korábban${mav}`, tone: "--early" };
   const meta = [idPart, raw.estimated ? null : speed, estimateNote(raw)].filter(Boolean).join(" · ");
+  const type = fleetTypeOf(ghost ? raw.likelyId : raw.id);
   const btn =
     "display:block;width:100%;padding:9px 6px;border-radius:9px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;";
   return `
@@ -55,6 +57,7 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
           </div>
           ${delayLine ? `<div style="margin-top:12px;font-size:17px;font-weight:700;letter-spacing:-0.01em;color:hsl(var(${delayLine.tone}))">${delayLine.text}</div>` : ""}
           <div style="margin-top:${delayLine ? "2px" : "12px"};font-size:12px;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums">${meta}</div>
+          ${type ? `<div style="margin-top:2px;font-size:12px;color:hsl(var(--muted-foreground))" title="${escapeHtml(`${type.model}, ${type.year}${type.sure ? "" : " (becsült)"}`)}">${escapeHtml(fleetTypeText(type))}</div>` : ""}
           ${
             v.tripId && actions
               ? `<div style="margin-top:14px;display:grid;grid-template-columns:${ghost ? "1fr" : "1fr 1fr"};gap:6px">

@@ -33,6 +33,7 @@ export * from "./rideStats.ts";
 export * from "./startRisk.ts";
 export * from "./news.ts";
 export * from "./transit/modes.ts";
+export * from "./transit/fleetTypes.ts";
 export * from "./transit/region.ts";
 export * from "./transit/regionalGtfs.ts";
 export * from "./transit/otp2Realtime.ts";

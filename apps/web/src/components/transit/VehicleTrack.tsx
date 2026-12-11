@@ -1,4 +1,5 @@
 import { Navigation, Radio } from "lucide-react";
+import { FleetTypeMarks } from "@/components/transit/FleetTypeMarks";
 import type { ArrivalVehicle } from "@/types";
 import { displayVehicleId } from "@/lib/modes";
 import { cn } from "@/lib/utils";
@@ -52,9 +53,12 @@ export function VehicleTrack({
       <div className="flex items-center gap-2 sm:hidden">
         <Radio aria-hidden className="h-3.5 w-3.5 shrink-0 text-primary" />
         {vehicle ? (
-          <span className="font-mono text-base font-bold leading-none tabular-nums">
-            {vehicleText}
-          </span>
+          <>
+            <span className="font-mono text-base font-bold leading-none tabular-nums">
+              {vehicleText}
+            </span>
+            {label ? null : <FleetTypeMarks vehicleId={vehicle.id} />}
+          </>
         ) : (
           <span className="text-xs text-muted-foreground">nincs jármű</span>
         )}
@@ -89,8 +93,9 @@ export function VehicleTrack({
                 Jármű
               </p>
               {vehicle ? (
-                <p className="font-mono text-xl font-bold leading-tight tabular-nums text-foreground">
+                <p className="flex items-center gap-2 font-mono text-xl font-bold leading-tight tabular-nums text-foreground">
                   {vehicleText}
+                  {label ? null : <FleetTypeMarks vehicleId={vehicle.id} className="font-sans" />}
                 </p>
               ) : (
                 <p className="text-sm text-muted-foreground">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { FleetTypeMarks } from "@/components/transit/FleetTypeMarks";
 import { Bell, BellRing, ChevronLeft, ChevronRight, Crosshair, Trash2 } from "lucide-react";
 import type { ArrivalItem, Stop, StopArrivalsResponse } from "@/types";
 import { api } from "@/services/api";
@@ -388,6 +389,7 @@ export function StopCard({
                       {displayVehicleId(next.predictedVehicle.id)}
                     </span>{" "}
                     jön
+                    <FleetTypeMarks vehicleId={next.predictedVehicle.id} className="ml-1.5 align-middle" />
                   </>
                 )}
               </p>

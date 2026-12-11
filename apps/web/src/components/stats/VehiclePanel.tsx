@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { fleetTypeOf, fleetTypeText } from "@mvk/core/transit/fleetTypes";
 import { ChevronDown, ChevronLeft, ChevronRight, Crosshair, Gauge } from "lucide-react";
 import {
   fmtClock,
@@ -243,6 +244,7 @@ export function VehiclePanel({
   const shownDate = detailQ.data?.vehicleId === vehicleId ? detailQ.data.date : null;
   /** A jármű adatos napjai, újabb elöl  a léptető csak ezek között mozog. */
   const days = detailQ.data?.vehicleId === vehicleId ? (detailQ.data.days ?? []) : [];
+  const fleetType = fleetTypeOf(vehicleId);
   const prevDay = shownDate ? days.find((d) => d < shownDate) : undefined;
   const nextDay = shownDate ? [...days].reverse().find((d) => d > shownDate) : undefined;
   const trackQ = useStatsQuery(
@@ -387,6 +389,11 @@ export function VehiclePanel({
 
                   {s ? (
                     <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground tabular-nums">
+                      {fleetType ? (
+                        <span title={fleetType.sure ? undefined : "a pályaszámból becsült típus"}>
+                          <span className="font-semibold text-foreground">{fleetType.model}</span> · {fleetType.year} · {fleetTypeText(fleetType)}
+                        </span>
+                      ) : null}
                       <span>
                         <span className="font-semibold text-foreground">{fmtClock(s.first_ts)}–{fmtClock(s.last_ts)}</span> között jelzett
                       </span>
