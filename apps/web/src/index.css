@@ -197,6 +197,9 @@
   min-width: min(300px, calc(100vw - 44px));
   max-width: min(372px, calc(100vw - 44px));
 }
+.vp--wrap {
+  width: min(300px, calc(100vw - 44px));
+}
 .vp-head {
   display: flex;
   align-items: center;

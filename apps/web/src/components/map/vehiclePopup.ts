@@ -45,6 +45,27 @@ function fleetFeatures(t: FleetType): Feature[] {
   return all.filter((f) => f != null);
 }
 
+let measureCtx: CanvasRenderingContext2D | null = null;
+
+function textWidth(text: string, font: string): number {
+  measureCtx ??= document.createElement("canvas").getContext("2d");
+  if (!measureCtx) return 0;
+  measureCtx.font = font;
+  return measureCtx.measureText(text).width;
+}
+
+/**
+ * Egy sorba fér-e a járatnév a buborék legnagyobb szélességén (lásd `.vp` a CSS-ben). Ha nem,
+ * a buborék az alapszélességén marad, és a név két sorba törik: a hosszú név ne nyújtsa szét.
+ */
+function titleFitsOneLine(routeShort: string, headsign: string): boolean {
+  const font = getComputedStyle(document.documentElement).getPropertyValue("--font-sans");
+  const tile = Math.max(46, textWidth(routeShort, `800 16px ${font}`) + 18);
+  const maxWidth = Math.min(372, window.innerWidth - 44);
+  // csempe + köz + a bezárás gomb helye
+  return tile + 10 + textWidth(headsign, `700 15px ${font}`) + 40 <= maxWidth;
+}
+
 /** A jármű buborékja (megnyitáskor készül, így mindig a friss adatot mutatja). A 2D és a 3D térkép közös. */
 export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
   // A feed szövegei HTML-be kerülnek: escape-elve (egy „<” vagy „&” a célállomásban ne törje szét).
@@ -107,7 +128,7 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
       : "";
 
   return `
-    <div class="vp">
+    <div class="vp${titleFitsOneLine(raw.routeShort ?? "", raw.headsign ?? "") ? "" : " vp--wrap"}">
       <div class="vp-head">
         <span class="vp-route" style="background:#${routeColor};color:#${routeText};border-radius:${rail ? "999px" : "9px"}">${routeShort}</span>
         <strong class="vp-title${headsign.length > 34 ? " vp-title--long" : ""}">${headsign}</strong>
