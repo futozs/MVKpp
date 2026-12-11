@@ -6,7 +6,8 @@
  */
 import type { LiveMotion, LiveVehicle } from "@/types";
 import type { GeoPosition } from "@/hooks/useGeolocation";
-import { estimatePosition, type Shown } from "../liveMotion";
+import { estimatePosition, pointAt, shapeFor, type Shown } from "../liveMotion";
+import { holdBehind, type Mover } from "../noOvertake";
 import { lerp, metersBetween } from "./chaseCam";
 import { IMAGE_PAD, type AtlasEntry, type BadgeAtlas, type BadgeSpec } from "./badges";
 import type { Sprite } from "./vehicleLayer";
@@ -124,9 +125,41 @@ export class VehicleSet {
     return { badge, label, gen: this.atlas.generation };
   }
 
-  /** Új célok a becslésből (`TICK_MS`-enként). */
+  /**
+   * Új célok a becslésből (`TICK_MS`-enként). Az egy úton egymás mögött haladó buszok
+   * becslése nem megy át egymáson (lásd `noOvertake`), hacsak a valós jelük nem ezt mutatja.
+   */
   tick(nowServer: number, t: number, freeze: (v: LiveVehicle) => boolean, gpsFor: (v: LiveVehicle) => GeoPosition | null, elevation: (lon: number, lat: number) => number): void {
-    for (const e of this.order) retarget(e, estimateTarget(e, nowServer, freeze(e.v), gpsFor(e.v), elevation), t);
+    const targets = new Map<Entry, Pos | null>();
+    const movers: Mover<Entry>[] = [];
+    for (const e of this.order) {
+      const prev = e.shown;
+      const frozen = freeze(e.v);
+      const gps = gpsFor(e.v);
+      const target = estimateTarget(e, nowServer, frozen, gps, elevation);
+      targets.set(e, target);
+      const m = e.v.motion;
+      const shape = m ? shapeFor(m.s) : null;
+      // a telefonnal vitt busz helye valós, azt nem fogjuk vissza
+      if (!m || !shape || !target || !e.shown || frozen || gps || e.v.lat == null || e.v.lon == null) continue;
+      movers.push({
+        key: e,
+        shape,
+        along: e.shown.along,
+        prevAlong: prev?.shape === m.s ? prev.along : null,
+        fixAlong: m.a,
+        fix: [e.v.lat, e.v.lon],
+        at: [target[1], target[0]],
+      });
+    }
+    for (const [e, along] of holdBehind(movers)) {
+      const shape = e.v.motion ? shapeFor(e.v.motion.s) : null;
+      if (!shape || !e.shown) continue;
+      e.shown = { ...e.shown, along, u: 0 };
+      const [lat, lon] = pointAt(shape, along);
+      targets.set(e, [lon, lat, elevation(lon, lat)]);
+    }
+    for (const e of this.order) retarget(e, targets.get(e) ?? null, t);
   }
 
   /** Ennyi méter/mp a leggyorsabb látható jármű: ebből dől el, milyen sűrűn kell újrarajzolni. */
