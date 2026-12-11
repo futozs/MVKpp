@@ -25,10 +25,19 @@ services:
       retries: 30
     # A port szándékosan NINCS kinyitva; mentéshez: docker compose exec db pg_dump …
 
+  # Közös gyorsítótár a webnek és a workernek (újraindítás után is megmarad). Ha az .env-ben
+  # saját REDIS_URL áll (pl. Upstash), az él helyette; a Redis kiesése sosem hiba, csak újraszámolás.
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", "300", "10"]
+    volumes:
+      - redis:/data
+
   worker:
     build: { context: .., dockerfile: infra/Dockerfile, target: worker }
     restart: unless-stopped
-    depends_on: { db: { condition: service_healthy } }
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_started } }
     # Csak a gépen belülről: ha a token-agent ugyanezen a gépen fut, ide küld
     # (http://127.0.0.1:8090). Kívülről minden a Caddyn át megy.
     ports: ["127.0.0.1:8090:8090"]
@@ -44,7 +53,7 @@ services:
       APNS_TEAM_ID: ${APNS_TEAM_ID:-}
       APNS_KEY: ${APNS_KEY:-}
       APNS_TOPIC: ${APNS_TOPIC:-}
-      REDIS_URL: ${REDIS_URL:-}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       # MÁV+ (OTP2): Volán, vasút és az MVK tartaléka  docs/MAVPLUSZ_OTP2.md, M. fejezet
       OTP2_ENABLED: ${OTP2_ENABLED:-1}
       REGIONAL: ${REGIONAL:-1}
@@ -59,7 +68,7 @@ services:
       args:
         WORKER_URL: http://worker:8090
     restart: unless-stopped
-    depends_on: [worker]
+    depends_on: [worker, redis]
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-mvk}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-mvk}
       WORKER_URL: http://worker:8090
@@ -74,7 +83,7 @@ services:
       APNS_TOPIC: ${APNS_TOPIC:-}
       # A passkey ehhez a domainhez kötődik  ugyanaz legyen, mint a régi rendszeré.
       RP_ORIGINS: https://${DOMAIN:?DOMAIN kell}
-      REDIS_URL: ${REDIS_URL:-}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       DB_POOL: "8"
       # a rendszer-hub ezzel olvassa a web válaszidőit (/v3/admin/metrics)  NEM a mesterkulcs
       METRICS_KEY: ${METRICS_KEY:-}
@@ -140,5 +149,6 @@ services:
 
 volumes:
   db:
+  redis:
   caddy-data:
   caddy-config:
