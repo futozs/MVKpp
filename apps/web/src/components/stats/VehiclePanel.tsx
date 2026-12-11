@@ -390,8 +390,13 @@ export function VehiclePanel({
                   {s ? (
                     <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground tabular-nums">
                       {fleetType ? (
-                        <span title={fleetType.sure ? undefined : "a pályaszámból becsült típus"}>
-                          <span className="font-semibold text-foreground">{fleetType.model}</span> · {fleetType.year} · {fleetTypeText(fleetType)}
+                        <span>
+                          {fleetType.model ? (
+                            <>
+                              <span className="font-semibold text-foreground">{fleetType.model}</span> · {fleetType.year} ·{" "}
+                            </>
+                          ) : null}
+                          {fleetTypeText(fleetType)}
                         </span>
                       ) : null}
                       <span>

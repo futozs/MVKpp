@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fleetTypeOf, fleetTypeText } from "../src/transit/fleetTypes.ts";
+import { fleetTypeOf, fleetTypeText, fleetTypeTitle } from "../src/transit/fleetTypes.ts";
 
 describe("járműtípus pályaszámból", () => {
   it("a 2016-os MAN-ok: 1640-ig szóló, 1641-től csuklós", () => {
@@ -12,11 +12,27 @@ describe("járműtípus pályaszámból", () => {
     expect(fleetTypeOf("618")?.body).toBe("tram");
     expect(fleetTypeOf("2303")?.body).toBe("midi");
     expect(fleetTypeOf("2205")?.electric).toBe(true);
-    expect(fleetTypeOf("2602")).toMatchObject({ body: "articulated", sure: false });
+    expect(fleetTypeOf("2602")?.body).toBe("articulated");
   });
 
-  it("ismeretlen: két számjegyű, lízingelt, 7xx, regionális, becsült menet", () => {
-    for (const id of ["67", "15", "708", "202", "1676", "hkir:LWA387", "~123", "", null]) expect(fleetTypeOf(id)).toBeNull();
+  it("Neoplan 15–49: csuklós, a klíma ritkán működik", () => {
+    expect(fleetTypeOf("15")).toMatchObject({ body: "articulated", lowFloor: true, ac: "weak" });
+    expect(fleetTypeOf("49")?.model).toContain("Neoplan");
+    expect(fleetTypeText(fleetTypeOf("33")!)).toBe("csuklós · alacsony padló · a klíma ritkán működik");
+  });
+
+  it("2xx: Tatra-villamos", () => {
+    expect(fleetTypeText(fleetTypeOf("202")!)).toBe("villamos · magas padló · nincs klíma");
+    expect(fleetTypeOf("209")?.model).toBe("Tatra KT8D5");
+  });
+
+  it("4xx, 7xx, 8xx: magas padló, típus nélkül", () => {
+    for (const id of ["427", "708", "793", "814"]) expect(fleetTypeText(fleetTypeOf(id)!)).toBe("magas padló");
+    expect(fleetTypeTitle(fleetTypeOf("708")!)).toBeNull();
+  });
+
+  it("ismeretlen: lízingelt, egyéb, regionális, becsült menet", () => {
+    for (const id of ["67", "65", "69", "1676", "hkir:LWA387", "~123", "", null]) expect(fleetTypeOf(id)).toBeNull();
   });
 
   it("felirat", () => {
