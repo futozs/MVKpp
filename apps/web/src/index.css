@@ -343,6 +343,9 @@
 .vp-feat--warn {
   --feat: var(--nosignal);
 }
+.vp-feat--heat {
+  --feat: var(--heat);
+}
 .vp-feat--off {
   --feat: var(--muted-foreground);
 }

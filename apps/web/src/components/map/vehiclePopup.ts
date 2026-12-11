@@ -2,6 +2,7 @@ import type { LiveVehicle } from "@/types";
 import { boardVehicle } from "@/components/ride/RideLayer";
 import { displayVehicleId, isRegionalId } from "@/lib/modes";
 import { popupIcon, type PopupIcon } from "./popupIcons";
+import { currentTempC } from "@/hooks/useWeather";
 import { vehicleDelay } from "./filter/filterState";
 import { escapeHtml, safeHex } from "./vehicleIcon";
 import { serverNow } from "@/lib/realtime";
@@ -15,7 +16,11 @@ function estimateNote(raw: LiveVehicle): string | null {
   return "menetrendből becsült helyzet";
 }
 
-type Feature = { icon: PopupIcon; label: string; tone: "ok" | "info" | "warn" | "off"; struck?: boolean };
+type Feature = { icon: PopupIcon; label: string; tone: "ok" | "info" | "warn" | "off" | "heat"; struck?: boolean; hint?: string };
+
+/** e fölött a klíma számít, e alatt a fűtés (°C); a kettő között egyik sem érdekes */
+const AC_FROM_C = 22;
+const HEAT_TO_C = 10;
 
 const BODY_FEATURE: Record<FleetBody, Feature> = {
   solo: { icon: "bus", label: "szóló", tone: "info" },
@@ -25,7 +30,24 @@ const BODY_FEATURE: Record<FleetBody, Feature> = {
 };
 
 /** A típus tulajdonságai piktogramként: karosszéria, padló, klíma, hajtás. */
-function fleetFeatures(t: FleetType): Feature[] {
+/**
+ * A klíma/fűtés csempe a mostani hőmérséklethez: hidegben fűtés (minden kocsiban van, legfeljebb
+ * a sofőr nem kapcsolja be), melegben a típus klímája. Ismeretlen hőmérsékletnél a klíma marad.
+ */
+function climateFeature(t: FleetType, tempC: number | null): Feature | null {
+  const hint = tempC == null ? undefined : `Most ${Math.round(tempC)} °C van`;
+  if (tempC != null && tempC <= HEAT_TO_C) return { icon: "flame", label: "fűtés", tone: "heat", hint };
+  if (tempC != null && tempC < AC_FROM_C) return null;
+  return t.ac === "yes"
+    ? { icon: "snowflake", label: "klíma", tone: "ok", hint }
+    : t.ac === "weak"
+      ? { icon: "snowflake", label: "klíma ritkán", tone: "warn", hint }
+      : t.ac === "no"
+        ? { icon: "snowflake", label: "nincs klíma", tone: "off", struck: true, hint }
+        : null;
+}
+
+function fleetFeatures(t: FleetType, tempC: number | null): Feature[] {
   const all: (Feature | null)[] = [
     t.body ? BODY_FEATURE[t.body] : null,
     t.lowFloor === true
@@ -33,13 +55,7 @@ function fleetFeatures(t: FleetType): Feature[] {
       : t.lowFloor === false
         ? { icon: "accessible", label: "magas padló", tone: "off", struck: true }
         : null,
-    t.ac === "yes"
-      ? { icon: "snowflake", label: "klíma", tone: "ok" }
-      : t.ac === "weak"
-        ? { icon: "snowflake", label: "klíma ritkán", tone: "warn" }
-        : t.ac === "no"
-          ? { icon: "snowflake", label: "nincs klíma", tone: "off", struck: true }
-          : null,
+    climateFeature(t, tempC),
     t.electric && t.body !== "tram" ? { icon: "zap", label: "elektromos", tone: "ok" } : null,
   ];
   return all.filter((f) => f != null);
@@ -91,7 +107,7 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
           ? { text: `${delayMin} perc késés${mav}`, tone: "--late" }
           : { text: `${delayMin} perccel korábban${mav}`, tone: "--early" };
   const note = estimateNote(raw);
-  const features = type ? fleetFeatures(type) : [];
+  const features = type ? fleetFeatures(type, currentTempC()) : [];
 
   const vehicleRow =
     bigId || speed != null
@@ -118,7 +134,7 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
       ${
         features.length
           ? `<ul class="vp-feats" aria-label="A jármű jellemzői">${features
-              .map((f) => `<li class="vp-feat vp-feat--${f.tone}">${popupIcon(f.icon, 22, f.struck)}<span>${f.label}</span></li>`)
+              .map((f) => `<li class="vp-feat vp-feat--${f.tone}"${f.hint ? ` title="${f.hint}"` : ""}>${popupIcon(f.icon, 22, f.struck)}<span>${f.label}</span></li>`)
               .join("")}</ul>`
           : ""
       }

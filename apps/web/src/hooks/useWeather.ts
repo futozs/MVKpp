@@ -4,6 +4,13 @@ import { api } from "@/services/api";
 
 const POLL_MS = 15 * 60 * 1000;
 
+let lastTempC: number | null = null;
+
+/** Az utoljára lekért hőmérséklet a React-en kívüli kódnak (a térkép jármű-buborékja); `null`, ha még nincs. */
+export function currentTempC(): number | null {
+  return lastTempC;
+}
+
 export function useWeather() {
   const [weather, setWeather] = useState<WeatherResponse | null>(null);
 
@@ -13,7 +20,10 @@ export function useWeather() {
     const load = () => {
       api
         .getWeather()
-        .then((res) => alive && setWeather(res))
+        .then((res) => {
+          lastTempC = res.tempC;
+          if (alive) setWeather(res);
+        })
         .catch(() => {});
     };
 
