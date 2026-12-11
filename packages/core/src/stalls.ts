@@ -36,3 +36,33 @@ export function findStalls(pings: readonly StallPing[], minS = STALL_MIN_S): Sta
   }
   return out;
 }
+
+/** ennyin belül egyszerre álló járművek egy akadály mögött várnak (m) */
+export const BLOCKAGE_M = 300;
+
+export type VehicleStall = Stall & { vehicleId: string };
+
+/**
+ * Az egy időben, egymáshoz közel álló járművek csoportjai. Ha egy csoportban
+ * több jármű van, a pályát valami elzárta (baleset, áramszünet, elakadt jármű):
+ * az egy akadály, nem több lerobbanás.
+ */
+export function groupStalls<T extends VehicleStall>(stalls: readonly T[]): T[][] {
+  const parent = stalls.map((_, i) => i);
+  const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i])));
+  for (let i = 0; i < stalls.length; i++) {
+    for (let j = i + 1; j < stalls.length; j++) {
+      const a = stalls[i];
+      const b = stalls[j];
+      if (a.vehicleId === b.vehicleId || a.from > b.to || b.from > a.to) continue;
+      if (haversineKm(a.lat, a.lon, b.lat, b.lon) * 1000 <= BLOCKAGE_M) parent[root(i)] = root(j);
+    }
+  }
+  const groups = new Map<number, T[]>();
+  stalls.forEach((s, i) => {
+    const g = groups.get(root(i));
+    if (g) g.push(s);
+    else groups.set(root(i), [s]);
+  });
+  return [...groups.values()].map((g) => g.sort((a, b) => a.from - b.from));
+}

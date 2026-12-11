@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findStalls } from "../src/stalls.ts";
+import { findStalls, groupStalls } from "../src/stalls.ts";
 
 const LAT = 48.1;
 const at = (m: number) => 20.7 + m / (111_320 * Math.cos((LAT * Math.PI) / 180));
@@ -31,5 +31,23 @@ describe("findStalls", () => {
   it("jel nélkül nem tudjuk, hogy állt-e: a kiesés megszakítja", () => {
     const pings = [...series(6, () => 0), ...series(6, () => 0, 1000 + 6 * 60 + 300)];
     expect(findStalls(pings)).toHaveLength(0);
+  });
+});
+
+describe("groupStalls", () => {
+  const st = (vehicleId: string, from: number, to: number, m: number) => ({ vehicleId, from, to, lat: LAT, lon: at(m) });
+
+  it("az egyszerre, egymás mögött álló járművek egy akadály", () => {
+    const g = groupStalls([st("620", 0, 2900, 0), st("610", 300, 2400, 80), st("624", 600, 1300, 2500)]);
+    expect(g.map((x) => x.map((s) => s.vehicleId))).toEqual([["620", "610"], ["624"]]);
+  });
+
+  it("ugyanott, de más időben álló járművek külön esetek", () => {
+    expect(groupStalls([st("1615", 0, 700, 0), st("1632", 900, 1600, 20)])).toHaveLength(2);
+  });
+
+  it("ugyanannak a járműnek két állása nem akadály", () => {
+    const g = groupStalls([st("620", 0, 700, 0), st("620", 800, 1600, 50)]);
+    expect(g.every((x) => x.length === 1)).toBe(true);
   });
 });

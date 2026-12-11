@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Ban, CircleAlert, MapPin } from "lucide-react";
+import { ArrowRight, Ban, CircleAlert, MapPin, TriangleAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { RouteTile } from "@/components/transit/RouteTile";
 import { HereChip } from "@/components/transit/HereChip";
@@ -11,7 +11,7 @@ import type { ArrivalItem, Stop } from "@/types";
 import { StartRiskLine } from "@/components/transit/TripInsights";
 import { displayVehicleId } from "@/lib/modes";
 
-export type DisruptionKind = "cancelled" | "breakdown";
+export type DisruptionKind = "cancelled" | "breakdown" | "blocked";
 
 export interface DisruptionTrip {
   tripId: string;
@@ -31,7 +31,7 @@ export interface DisruptionTrip {
   near: { stopId: string; name: string; time: string; timeS: number } | null;
   upcoming: boolean;
   plannedVehicle: string | null;
-  stall?: { vehicleId: string; at: string; minutes: number; delayMin: number; ongoing: boolean };
+  stall?: { vehicleId: string; at: string; minutes: number; delayMin: number; ongoing: boolean; vehicles?: number };
 }
 
 /** a menetrendben megnyitandó menet */
@@ -43,7 +43,7 @@ interface Disruptions {
   stale: boolean;
   counts: Record<DisruptionKind, number> & { routes: number };
   nearStops: { id: string; name: string }[];
-  byHour: { h: number; cancelled: number; breakdown: number }[];
+  byHour: ({ h: number } & Record<DisruptionKind, number>)[];
   trips: DisruptionTrip[];
   /** hamarosan induló menetek, amelyeknek a busza még az előző menetén késik */
   atRisk?: AtRiskTrip[];
@@ -59,9 +59,10 @@ const NEAR_MAX = 6;
 const KIND: Record<DisruptionKind, { label: string; short: string; hint: string; icon: typeof Ban; tone: string; bar: string }> = {
   cancelled: { label: "Az MVK törölte", short: "Törölve", hint: "hivatalos MVK-adat", icon: Ban, tone: "text-destructive", bar: "bg-destructive" },
   breakdown: { label: "Lerobbant", short: "Lerobbant", hint: "van jele, de menet közben 10+ perce áll", icon: CircleAlert, tone: "text-late", bar: "bg-late" },
+  blocked: { label: "Akadály", short: "Akadály", hint: "több jármű áll egy helyen 10+ perce", icon: TriangleAlert, tone: "text-late", bar: "bg-late/55" },
 };
 
-const KINDS = ["cancelled", "breakdown"] as const;
+const KINDS = ["cancelled", "breakdown", "blocked"] as const;
 
 /** A közelben (≤300 m) lévő megállók, a legközelebbi elöl. */
 function useNearStopIds(stops: Stop[]): string[] {
@@ -152,14 +153,14 @@ export function DisruptionsDialog({
   }, [data]);
 
   const nearName = data?.nearStops[0]?.name ?? null;
-  const total = data ? data.counts.cancelled + data.counts.breakdown : 0;
+  const total = data ? KINDS.reduce((a, k) => a + (data.counts[k] ?? 0), 0) : 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <header className="shrink-0 border-b border-border px-4 pb-3 pt-4 sm:px-5">
           <DialogTitle className="flex items-center gap-2 text-base font-bold">
-            <span className={cn("h-2 w-2 rounded-full", data?.counts.breakdown ? "bg-late motion-safe:animate-live-pulse" : "bg-ontime")} />
+            <span className={cn("h-2 w-2 rounded-full", data?.counts.breakdown || data?.counts.blocked ? "bg-late motion-safe:animate-live-pulse" : "bg-ontime")} />
             Mai zavarok
           </DialogTitle>
           <DialogDescription className="mt-1 text-[12px]">
@@ -168,7 +169,7 @@ export function DisruptionsDialog({
           </DialogDescription>
 
           {data ? (
-            <dl className="mt-3 grid grid-cols-2 gap-2">
+            <dl className="mt-3 grid grid-cols-3 gap-2">
               {KINDS.map((k) => {
                 const Icon = KIND[k].icon;
                 const on = filter === k;
@@ -188,7 +189,7 @@ export function DisruptionsDialog({
                       <Icon className="h-3 w-3 shrink-0" aria-hidden />
                       <span className="truncate">{KIND[k].short}</span>
                     </dt>
-                    <dd className="mt-0.5 font-mono text-xl font-bold tabular-nums">{data.counts[k]}</dd>
+                    <dd className="mt-0.5 font-mono text-xl font-bold tabular-nums">{data.counts[k] ?? 0}</dd>
                   </button>
                 );
               })}
@@ -337,7 +338,8 @@ function TripRow({ t, at, onPick }: { t: DisruptionTrip; at?: DisruptionTrip["ne
           </span>
           {t.stall ? (
             <span className="mt-1 block truncate text-[11px] font-semibold text-late">
-              <span className="font-mono">{displayVehicleId(t.stall.vehicleId)}</span> {t.stall.ongoing ? `${t.stall.minutes} perce áll` : `${t.stall.minutes} percig állt`} · {t.stall.at} · +{t.stall.delayMin} perc
+              <span className="font-mono">{displayVehicleId(t.stall.vehicleId)}</span> {t.stall.ongoing ? `${t.stall.minutes} perce áll` : `${t.stall.minutes} percig állt`}
+              {t.stall.vehicles && t.stall.vehicles > 1 ? ` ${t.stall.vehicles} járművel` : ""} · {t.stall.at} · +{t.stall.delayMin} perc
             </span>
           ) : null}
           {t.replacement ? (
@@ -380,7 +382,8 @@ function HourStrip({ rows, nowS }: { rows: Disruptions["byHour"]; nowS: number }
   const from = Math.min(4, ...rows.map((r) => r.h));
   const to = Math.max(23, ...rows.map((r) => r.h));
   const byH = new Map(rows.map((r) => [r.h, r]));
-  const max = Math.max(1, ...rows.map((r) => r.cancelled + r.breakdown));
+  const sum = (r: (typeof rows)[number]) => KINDS.reduce((a, k) => a + (r[k] ?? 0), 0);
+  const max = Math.max(1, ...rows.map(sum));
   const nowH = Math.floor(nowS / 3600);
   const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   return (
@@ -388,7 +391,7 @@ function HourStrip({ rows, nowS }: { rows: Disruptions["byHour"]; nowS: number }
       <div className="flex h-10 items-end gap-[2px]">
         {hours.map((h) => {
           const r = byH.get(h);
-          const n = r ? r.cancelled + r.breakdown : 0;
+          const n = r ? sum(r) : 0;
           return (
             <span
               key={h}

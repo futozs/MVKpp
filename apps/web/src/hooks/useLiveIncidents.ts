@@ -6,6 +6,9 @@ const POLL_MS = 60_000;
 /** Élő zavarok: az MVK mai hivatalos törlései és a most lerobbant járművek. */
 export interface LiveBreakdown {
   tripId: string;
+  /** blocked: egyszerre több jármű áll egy helyen */
+  kind?: "breakdown" | "blocked";
+  vehicles?: number;
   vehicleId: string;
   route: string;
   headsign: string;

@@ -326,7 +326,7 @@ export type NetworkProfile = { daytype: number; days: number; fromHour: number; 
 export type IncidentV3 = {
   id: number;
   service_date: string;
-  kind: "cancelled" | "breakdown" | "long_stop" | "detour";
+  kind: "cancelled" | "breakdown" | "blocked" | "long_stop" | "detour";
   source: "mvk" | "detected";
   confidence: number;
   route_short: string | null;

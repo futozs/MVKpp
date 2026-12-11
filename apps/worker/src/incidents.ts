@@ -10,17 +10,19 @@
  *  - breakdown   lerobbant: menet közben (nem a végállomáson) végig van jele,
  *                 10+ percig egy helyben áll vagy araszol, és utána legalább
  *                 5 percet késik (aki csak a menetrendre várt, nem ide tartozik)
+ *  - blocked     akadály: ugyanígy, de egyszerre több jármű áll egy helyen
+ *                 (baleset, áramszünet, elakadt jármű)  egy eset, nem több lerobbanás
  *
  * A hiányzó jel nem zavar: az el nem indultnak látszó menetet a busz többnyire
  * levitte, csak az OBU nem küldött adatot. Ezért „kimaradt” esetet nem észlelünk.
  */
-import { findStalls, haversineKm, isMvkId, localMidnightUnix, secToHm, type ServiceDay, type StallPing } from "@mvk/core";
+import { findStalls, groupStalls, haversineKm, isMvkId, localMidnightUnix, secToHm, type ServiceDay, type StallPing } from "@mvk/core";
 import { getPool, sql } from "@mvk/db";
 import type { FeedManager } from "./feeds.ts";
 import { log } from "./log.ts";
 
 type IncidentIn = {
-  kind: "cancelled" | "breakdown";
+  kind: "cancelled" | "breakdown" | "blocked";
   source: "mvk" | "detected";
   confidence: number;
   route: string | null;
@@ -106,6 +108,7 @@ async function breakdowns(day: ServiceDay, iso: string): Promise<IncidentIn[]> {
     `SELECT trip_id, vehicle_id, extract(epoch FROM ts)::int AS ts, delay_s FROM stop_event WHERE service_date = $1 ORDER BY ts`,
     [iso],
   );
+  const midnight = localMidnightUnix(iso);
   const evOf = new Map<string, { ts: number; delay_s: number }[]>();
   for (const e of events) {
     const k = `${e.vehicle_id}|${e.trip_id}`;
@@ -114,7 +117,8 @@ async function breakdowns(day: ServiceDay, iso: string): Promise<IncidentIn[]> {
     else evOf.set(k, [e]);
   }
 
-  const out: IncidentIn[] = [];
+  type Candidate = { vehicleId: string; tripId: string; route: string | null; from: number; to: number; lat: number; lon: number; stop: { id: string; name: string } | null; delayAfterS: number | null };
+  const found: Candidate[] = [];
   let i = 0;
   while (i < pings.length) {
     const { vehicle_id: vehicleId, trip_id: tripId } = pings[i];
@@ -125,32 +129,54 @@ async function breakdowns(day: ServiceDay, iso: string): Promise<IncidentIn[]> {
       route ??= pings[i].route_short;
     }
     if (!isMvkId(vehicleId)) continue;
-    const stops = (day.feed.tripStopsAlong(tripId) ?? []).flatMap((s) => day.feed.stops.get(s.stopId) ?? []);
+    const stops = (day.feed.tripStopsAlong(tripId) ?? []).flatMap((s) => {
+      const stop = day.feed.stops.get(s.stopId);
+      return stop ? [{ ...stop, dep: s.dep }] : [];
+    });
     if (stops.length < 2) continue;
     for (const st of findStalls(run)) {
       const distM = (s: { lat: number; lon: number }) => haversineKm(s.lat, s.lon, st.lat, st.lon) * 1000;
       if (distM(stops[0]) <= TERMINUS_M || distM(stops[stops.length - 1]) <= TERMINUS_M) continue;
-      const after = evOf.get(`${vehicleId}|${tripId}`)?.find((e) => e.ts >= st.to - 60);
-      if (after && after.delay_s < BREAKDOWN_DELAY_S) continue;
       const stop = stops.reduce((best, s) => (distM(s) < distM(best) ? s : best));
-      const minutes = Math.round((st.to - st.from) / 60);
-      out.push({
-        kind: "breakdown",
-        source: "detected",
-        confidence: after ? 75 : 85,
-        route: route ?? null,
-        tripId,
-        vehicleId,
-        stopId: stop?.id ?? null,
-        startedAt: st.from,
-        endedAt: st.to,
-        lat: st.lat,
-        lon: st.lon,
-        title: `${route ?? "?"} (${vehicleId}) lerobbant${stop ? `, ${stop.name}` : ""}`,
-        detail: after ? `${minutes} percig állt menet közben, utána ${Math.round(after.delay_s / 60)} perc késéssel ment tovább.` : `${minutes} percig állt menet közben, és nem ment tovább ezzel a menettel.`,
-        evidence: { stallMin: minutes, delayAfterS: after?.delay_s ?? null },
-      });
+      const after = evOf.get(`${vehicleId}|${tripId}`)?.find((e) => e.ts >= st.to - 60);
+      // ha nem ment tovább, a menetrendhez mérjük: a legközelebbi megállóból ennyit késve indult volna
+      const delayS = after?.delay_s ?? st.to - (midnight + stop.dep);
+      if (delayS < BREAKDOWN_DELAY_S) continue;
+      found.push({ vehicleId, tripId, route: route ?? null, ...st, stop: { id: stop.id, name: stop.name }, delayAfterS: after?.delay_s ?? null });
     }
+  }
+
+  const out: IncidentIn[] = [];
+  for (const group of groupStalls(found)) {
+    const first = group[0];
+    const vehicles = [...new Set(group.map((c) => c.vehicleId))];
+    const from = first.from;
+    const to = Math.max(...group.map((c) => c.to));
+    const minutes = Math.round((to - from) / 60);
+    const place = first.stop ? `, ${first.stop.name}` : "";
+    const base = { source: "detected" as const, route: first.route, tripId: first.tripId, vehicleId: first.vehicleId, stopId: first.stop?.id ?? null, startedAt: from, endedAt: to, lat: first.lat, lon: first.lon };
+    if (vehicles.length > 1) {
+      const routes = [...new Set(group.flatMap((c) => c.route ?? []))].sort((a, b) => a.localeCompare(b, "hu", { numeric: true }));
+      out.push({
+        ...base,
+        kind: "blocked",
+        confidence: 80,
+        route: routes.length === 1 ? routes[0] : first.route,
+        title: `${routes.join(", ") || "?"}  akadály${place}`,
+        detail: `${vehicles.length} jármű állt egy helyen ${minutes} percig: ${vehicles.join(", ")}.`,
+        evidence: { stallMin: minutes, vehicles, routes },
+      });
+      continue;
+    }
+    const delayAfterS = group[group.length - 1].delayAfterS;
+    out.push({
+      ...base,
+      kind: "breakdown",
+      confidence: delayAfterS != null ? 75 : 85,
+      title: `${first.route ?? "?"} (${first.vehicleId}) lerobbant${place}`,
+      detail: delayAfterS != null ? `${minutes} percig állt menet közben, utána ${Math.round(delayAfterS / 60)} perc késéssel ment tovább.` : `${minutes} percig állt menet közben, és nem ment tovább ezzel a menettel.`,
+      evidence: { stallMin: minutes, delayAfterS },
+    });
   }
   return out;
 }

@@ -14,6 +14,7 @@
 import type { ServerResponse } from "node:http";
 import { cacheStatus } from "@mvk/cache";
 import { decodeRtFeedJson, serviceClock, shiftIso } from "@mvk/core";
+import { sql } from "@mvk/db";
 import { detectIncidentsForDay } from "../incidents.ts";
 import { errMsg, log, logRing } from "../log.ts";
 import { httpMetrics, processStats, upstreamMetrics } from "../metrics.ts";
@@ -29,10 +30,10 @@ const MAX_INSPECT_BYTES = 1_000_000;
 const SSE_BACKLOG = 300;
 const SSE_PING_MS = 20_000;
 
-type JobName = "gtfs-refresh" | "incidents" | "predictor-learn" | "forecast-load" | "ml-train" | "nightly";
+type JobName = "gtfs-refresh" | "incidents" | "incidents-all" | "predictor-learn" | "forecast-load" | "ml-train" | "nightly";
 type JobRun = { job: JobName; startedAt: number; finishedAt: number | null; ok: boolean | null; note: string | null };
 
-const JOB_NAMES: JobName[] = ["gtfs-refresh", "incidents", "predictor-learn", "forecast-load", "ml-train", "nightly"];
+const JOB_NAMES: JobName[] = ["gtfs-refresh", "incidents", "incidents-all", "predictor-learn", "forecast-load", "ml-train", "nightly"];
 
 export function registerAdmin(r: Router, ctx: AdminCtx) {
   const runs: JobRun[] = [];
@@ -44,6 +45,13 @@ export function registerAdmin(r: Router, ctx: AdminCtx) {
       const day = shiftIso(serviceClock().iso, -1);
       await detectIncidentsForDay(ctx.feeds, day);
       return `${day} üzemzavarai újraszámolva`;
+    },
+    "incidents-all": async () => {
+      const last = shiftIso(serviceClock().iso, -1);
+      const days = await sql<{ d: string }>(`SELECT service_date::text AS d FROM feed_health WHERE service_date <= $1 ORDER BY 1`, [last]);
+      let n = 0;
+      for (const { d } of days) n += (await detectIncidentsForDay(ctx.feeds, d)).inserted;
+      return `${days.length} nap üzemzavarai újraszámolva (${n} eset)`;
     },
     "predictor-learn": async () => {
       await ctx.predictor.learn();

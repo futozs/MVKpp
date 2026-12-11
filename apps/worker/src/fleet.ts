@@ -53,7 +53,7 @@ const PLAN_SLACK_S = 15 * 60;
 const ON_TIME_S = 60;
 const CACHE_S = 10;
 
-type Breakdown = { vehicleId: string; tripId: string; stallS: number; lastStopIdx: number; delayS: number };
+type Breakdown = { vehicleId: string; tripId: string; stallS: number; lastStopIdx: number; delayS: number; lat: number | null; lon: number | null };
 
 type TramPlan = { iso: string; tram: [number, number][]; replacement: [number, number][]; lines: TramLineDef[] };
 
@@ -133,13 +133,19 @@ export class FleetBoard {
       this.track.set(run.vehicleId, cur);
     }
     if (this.broke.day !== this.engine.today) this.broke = { day: this.engine.today, byTrip: new Map() };
-    for (const b of this.breakdowns(now)) this.broke.byTrip.set(b.tripId, { ...b, at: now });
+    const found = this.breakdowns(now);
+    if (!found.length) return;
+    const pos = new Map(this.engine.snapshot.vehicles.map((v) => [v.id, v]));
+    for (const b of found) {
+      const v = pos.get(b.vehicleId);
+      this.broke.byTrip.set(b.tripId, { ...b, lat: v?.lat ?? null, lon: v?.lon ?? null, at: now });
+    }
   }
 
-  /** A mai lerobbanások; `ongoing`: most is áll. */
-  breakdownsToday(now = nowUnix()): (Breakdown & { ongoing: boolean })[] {
+  /** A mai lerobbanások; `from`–`to`: mikor állt, `ongoing`: most is áll. */
+  breakdownsToday(now = nowUnix()): (Breakdown & { from: number; to: number; ongoing: boolean })[] {
     if (this.broke.day !== this.engine.today) return [];
-    return [...this.broke.byTrip.values()].map(({ at, ...b }) => ({ ...b, ongoing: now - at <= STALL_SIGNAL_S }));
+    return [...this.broke.byTrip.values()].map(({ at, ...b }) => ({ ...b, from: at - b.stallS, to: at, ongoing: now - at <= STALL_SIGNAL_S }));
   }
 
   /** mióta van a jármű egy kis körzeten belül (mp); az araszolás is állásnak számít */
@@ -160,7 +166,7 @@ export class FleetBoard {
       const stallS = this.stallOf(run.vehicleId, run.tripId, now);
       const delayS = this.engine.matcher.liveDelay(run.tripId, now) ?? run.lastDelayS;
       if (stallS == null || stallS < BREAKDOWN_S || delayS == null || delayS < BREAKDOWN_DELAY_S) continue;
-      out.push({ vehicleId: run.vehicleId, tripId: run.tripId, stallS, lastStopIdx: run.lastStopIdx, delayS });
+      out.push({ vehicleId: run.vehicleId, tripId: run.tripId, stallS, lastStopIdx: run.lastStopIdx, delayS, lat: null, lon: null });
     }
     return out.sort((a, b) => b.stallS - a.stallS);
   }

@@ -2,13 +2,14 @@
  * A mai nap zavarai egy helyen, utasnak:
  *  · cancelled  az MVK hivatalosan törölte
  *  · breakdown  lerobbant: van jele, menet közben 10+ perce áll vagy araszol, és késik
+ *  · blocked    akadály: ugyanígy, de egyszerre több jármű áll egy helyen
  *
  * A hiányzó jel nem zavar: a busz elindult, csak az OBU nem küld adatot.
  *
  * Menetenként a pótló indulás (ugyanaz a vonal és irány, ugyanonnan) és  ha
  * a kliens megadja a közelében lévő megállókat  hogy ott mikor állt volna meg.
  */
-import { isMvkId, localMidnightUnix, nowUnix, secToHm, type ServiceDay, type StartRisk } from "@mvk/core";
+import { groupStalls, isMvkId, localMidnightUnix, nowUnix, secToHm, type ServiceDay, type StartRisk } from "@mvk/core";
 import type { Engine } from "./engine.ts";
 import type { FleetBoard } from "./fleet.ts";
 import type { TripInsights } from "./insights.ts";
@@ -17,7 +18,7 @@ import type { VehiclePredictor } from "./predict.ts";
 /** a pótló indulást legfeljebb ennyi időn belül keressük */
 const REPLACEMENT_WITHIN_S = 3 * 3600;
 
-export type DisruptionKind = "cancelled" | "breakdown";
+export type DisruptionKind = "cancelled" | "breakdown" | "blocked";
 
 export type DisruptionTrip = {
   tripId: string;
@@ -41,19 +42,28 @@ export type DisruptionTrip = {
   upcoming: boolean;
   /** a forda-terv szerint melyik busz vitte volna */
   plannedVehicle: string | null;
-  /** lerobbanásnál: melyik jármű, hol (az utolsó elhagyott megálló), hány percig állt, és most is áll-e */
-  stall?: { vehicleId: string; at: string; minutes: number; delayMin: number; ongoing: boolean };
+  /** lerobbanásnál, akadálynál: melyik jármű, hol (az utolsó elhagyott megálló), hány percig állt, és most is áll-e; akadálynál hány jármű állt */
+  stall?: { vehicleId: string; at: string; minutes: number; delayMin: number; ongoing: boolean; vehicles: number };
 };
 
 /** A mai lerobbant menetek; `ongoing`: a busz most is áll. */
 export function liveBreakdowns(fleet: FleetBoard, day: ServiceDay, now: number) {
-  return fleet.breakdownsToday(now).flatMap((b) => {
+  const list = fleet.breakdownsToday(now);
+  const placed = list.flatMap((b) => (b.lat != null && b.lon != null ? [{ ...b, lat: b.lat, lon: b.lon }] : []));
+  const groupOf = new Map<string, number>();
+  for (const g of groupStalls(placed)) {
+    const n = new Set(g.map((b) => b.vehicleId)).size;
+    for (const b of g) groupOf.set(b.tripId, n);
+  }
+  return list.flatMap((b) => {
     const t = day.feed.trips.get(b.tripId);
     if (!t) return [];
     const stopId = day.feed.tripStopsAlong(b.tripId)?.[b.lastStopIdx]?.stopId;
+    const vehicles = groupOf.get(b.tripId) ?? 1;
     return [
       {
         tripId: b.tripId,
+        kind: vehicles > 1 ? ("blocked" as const) : ("breakdown" as const),
         vehicleId: b.vehicleId,
         route: day.feed.routes.get(t.routeId)?.short ?? t.routeId,
         headsign: t.headsign,
@@ -61,6 +71,7 @@ export function liveBreakdowns(fleet: FleetBoard, day: ServiceDay, now: number) 
         minutes: Math.floor(b.stallS / 60),
         delayMin: Math.round(b.delayS / 60),
         ongoing: b.ongoing,
+        vehicles,
       },
     ];
   });
@@ -117,7 +128,7 @@ export function disruptions(engine: Engine, predictor: VehiclePredictor, fleet: 
   const kinds = new Map<string, DisruptionKind>();
   for (const id of engine.cancelled.ids) if (feed.trips.has(id)) kinds.set(id, "cancelled");
   const stalls = new Map(liveBreakdowns(fleet, day, now).map((b) => [b.tripId, b]));
-  for (const id of stalls.keys()) if (!kinds.has(id)) kinds.set(id, "breakdown");
+  for (const [id, b] of stalls) if (!kinds.has(id)) kinds.set(id, b.kind);
 
   // Pótló indulás: ugyanazon a vonalon, irányban, ugyanabból a megállóból a következő, ami nem esik ki.
   const departures = new Map<string, { tripId: string; dep: number }[]>();
@@ -160,17 +171,17 @@ export function disruptions(engine: Engine, predictor: VehiclePredictor, fleet: 
       to: feed.stops.get(st[st.length - 1].stopId)?.name ?? st[st.length - 1].stopId,
       replacement: repl ? { tripId: repl.tripId, depTime: secToHm(repl.dep), gapMin: Math.round((repl.dep - dep) / 60) } : null,
       near: hit ? { stopId: hit.stopId, name: feed.stops.get(hit.stopId)?.name ?? hit.stopId, time: secToHm(hit.dep), timeS: hit.dep } : null,
-      upcoming: atS > nowS || (kind === "breakdown" && Boolean(stalls.get(tripId)?.ongoing)),
+      upcoming: atS > nowS || Boolean(stalls.get(tripId)?.ongoing && kind !== "cancelled"),
       plannedVehicle: plan?.byTrip.get(tripId)?.vehicle ?? null,
-      ...(kind === "breakdown" && stalls.get(tripId) ? { stall: stallOf(stalls.get(tripId)!) } : null),
+      ...(kind !== "cancelled" && stalls.get(tripId) ? { stall: stallOf(stalls.get(tripId)!) } : null),
     });
   }
   trips.sort((a, b) => a.depS - b.depS);
 
-  const byHour = new Map<number, { h: number; cancelled: number; breakdown: number }>();
+  const byHour = new Map<number, { h: number; cancelled: number; breakdown: number; blocked: number }>();
   for (const t of trips) {
     const h = Math.floor(t.depS / 3600);
-    const row = byHour.get(h) ?? { h, cancelled: 0, breakdown: 0 };
+    const row = byHour.get(h) ?? { h, cancelled: 0, breakdown: 0, blocked: 0 };
     row[t.kind]++;
     byHour.set(h, row);
   }
@@ -179,7 +190,7 @@ export function disruptions(engine: Engine, predictor: VehiclePredictor, fleet: 
     date: engine.today,
     nowS,
     stale: engine.cancelled.stale,
-    counts: { cancelled: count("cancelled"), breakdown: count("breakdown"), routes: new Set(trips.map((t) => t.route)).size },
+    counts: { cancelled: count("cancelled"), breakdown: count("breakdown"), blocked: count("blocked"), routes: new Set(trips.map((t) => t.route)).size },
     nearStops: [...near].map((id) => ({ id, name: feed.stops.get(id)?.name ?? id })),
     byHour: [...byHour.values()].sort((a, b) => a.h - b.h),
     trips,
@@ -187,4 +198,4 @@ export function disruptions(engine: Engine, predictor: VehiclePredictor, fleet: 
   };
 }
 
-const stallOf = (b: ReturnType<typeof liveBreakdowns>[number]) => ({ vehicleId: b.vehicleId, at: b.at, minutes: b.minutes, delayMin: b.delayMin, ongoing: b.ongoing });
+const stallOf = (b: ReturnType<typeof liveBreakdowns>[number]) => ({ vehicleId: b.vehicleId, at: b.at, minutes: b.minutes, delayMin: b.delayMin, ongoing: b.ongoing, vehicles: b.vehicles });

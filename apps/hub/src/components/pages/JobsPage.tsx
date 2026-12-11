@@ -21,6 +21,7 @@ type Jobs = {
 const JOBS: { id: string; title: string; detail: string }[] = [
   { id: "gtfs-refresh", title: "GTFS-ellenőrzés", detail: "új menetrend keresése az MVK-nál (30 percenként magától)" },
   { id: "incidents", title: "Tegnapi üzemzavarok", detail: "az előző nap kimaradásainak, késéseinek újraszámolása" },
+  { id: "incidents-all", title: "Minden nap üzemzavarai", detail: "lerobbanások és akadályok újraszámolása az összes eddigi napra" },
   { id: "predictor-learn", title: "Rendszám-előrejelző tanítása", detail: "a forda-terv súlyai az elmúlt napokból" },
   { id: "forecast-load", title: "Szakaszidő-profilok", detail: "a késés-előrejelzés alapadatai (28 nap)" },
   { id: "ml-train", title: "Késés-modell tanítása", detail: "GBDT újratanítás külön szálon; csak bizonyítottan jobb modell élesedik" },
