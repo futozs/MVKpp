@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type {
   Stop,
   Route,
@@ -12,14 +12,8 @@ import { Header } from "@/components/layout/Header";
 import { MobileHeader, MobileTabBar } from "@/components/layout/MobileHeader";
 import { InstallBanner } from "@/components/layout/InstallBanner";
 import { TransitMap } from "@/components/map/TransitMap";
-import { MultiStopDashboard } from "@/components/multistop/MultiStopDashboard";
+import { loadMapLibre, loadTileset } from "@/components/map/gl/engine";
 import { StopDetailDrawer } from "@/components/stops/StopDetailDrawer";
-import { TimetableView } from "@/components/timetable/TimetableView";
-import { RoutePlannerView } from "@/components/routeplanner/RoutePlannerView";
-import { StatsView } from "@/components/stats/StatsView";
-import { ParkingView } from "@/components/parking/ParkingView";
-import { FleetView } from "@/components/fleet/FleetView";
-import { ReliabilityView } from "@/components/reliability/ReliabilityView";
 import { RideLayer } from "@/components/ride/RideLayer";
 import { getActiveRide, useActiveRide } from "@/lib/rides";
 import { NotificationsModal } from "@/components/notifications/NotificationsModal";
@@ -38,8 +32,40 @@ import { isMergedTwin, modesParam, useEnabledModes, useStopMerge } from "@/lib/m
 import { RegionalIntroBanner } from "@/components/layout/RegionalIntroBanner";
 import { consumeInitialLink, OPEN_LINK_EVENT, parseLink, type ParsedLink } from "@/lib/deepLink";
 
+// A térképen kívüli nézetek külön darabban jönnek: az első festés csak a térképre vár,
+// a többi az első renderelés után, üresjáratban töltődik le (így a fülváltás azonnali marad).
+const viewLoaders = {
+  multistop: () => import("@/components/multistop/MultiStopDashboard").then((m) => ({ default: m.MultiStopDashboard })),
+  stats: () => import("@/components/stats/StatsView").then((m) => ({ default: m.StatsView })),
+  timetable: () => import("@/components/timetable/TimetableView").then((m) => ({ default: m.TimetableView })),
+  planner: () => import("@/components/routeplanner/RoutePlannerView").then((m) => ({ default: m.RoutePlannerView })),
+  parking: () => import("@/components/parking/ParkingView").then((m) => ({ default: m.ParkingView })),
+  fleet: () => import("@/components/fleet/FleetView").then((m) => ({ default: m.FleetView })),
+  reliability: () => import("@/components/reliability/ReliabilityView").then((m) => ({ default: m.ReliabilityView })),
+};
+const MultiStopDashboard = lazy(viewLoaders.multistop);
+const StatsView = lazy(viewLoaders.stats);
+const TimetableView = lazy(viewLoaders.timetable);
+const RoutePlannerView = lazy(viewLoaders.planner);
+const ParkingView = lazy(viewLoaders.parking);
+const FleetView = lazy(viewLoaders.fleet);
+const ReliabilityView = lazy(viewLoaders.reliability);
+
+function prefetchViews() {
+  const run = () => Object.values(viewLoaders).forEach((load) => void load().catch(() => {}));
+  if ("requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 4000 });
+  else setTimeout(run, 1500);
+}
+
 // Értesítésből (vagy könyvjelzőből) nyitott hivatkozás: egyszer, betöltéskor olvassuk ki.
 const INITIAL_LINK = typeof window === "undefined" ? null : consumeInitialLink();
+
+// Ha a térképpel nyílik az app (a leggyakoribb), a MapLibre és a csempekészlet letöltése már most
+// induljon, a többi darabbal párhuzamosan, ne csak a térkép első rajzolása után.
+if (typeof window !== "undefined" && (INITIAL_LINK?.tab ?? (getActiveRide() ? "map" : initialView()?.tab) ?? "map") === "map") {
+  void loadMapLibre().catch(() => {});
+  void loadTileset().catch(() => {});
+}
 /** az első indításkor figyelt megálló (amíg a felhasználó nem állít be sajátot) */
 const DEFAULT_MONITORED = JSON.stringify(["SP1"]);
 /** amíg a worker a Volán és a vasút menetrendjét építi, ennyi időnként kérjük újra a katalógust */
@@ -123,6 +149,8 @@ export function App() {
   useEffect(() => {
     saveView({ tab: activeTab, selectedStopId, focusTripId, focusVehicleId });
   }, [activeTab, selectedStopId, focusTripId, focusVehicleId]);
+
+  useEffect(prefetchViews, []);
 
   // Névtelen használati jel a rendszer-hubnak (nézetek, kedvencek).
   useEffect(() => startUsage(), []);
@@ -477,54 +505,56 @@ export function App() {
               </div>
             )}
 
-            {activeTab === "multistop" && (
-              <MultiStopDashboard
-                stops={stops}
-                selectedStopIds={monitoredStopIds}
-                setSelectedStopIds={setMonitoredStopIds}
-                onFocusMap={handleFocusStopOnMap}
-                focusStop={linkStop}
-                onFocusTrip={handleFocusTripOnMap}
-              />
-            )}
+            <Suspense fallback={<div className="flex-1" aria-busy="true" />}>
+              {activeTab === "multistop" && (
+                <MultiStopDashboard
+                  stops={stops}
+                  selectedStopIds={monitoredStopIds}
+                  setSelectedStopIds={setMonitoredStopIds}
+                  onFocusMap={handleFocusStopOnMap}
+                  focusStop={linkStop}
+                  onFocusTrip={handleFocusTripOnMap}
+                />
+              )}
 
-            {activeTab === "stats" && (
-              <StatsView
-                stops={stops}
-                routes={Object.values(routes)}
-                liveIncidents={liveIncidentCount}
-                onOpenDisruptions={() => {
-                  setDisruptionsOpen(true);
-                  setActiveTab("timetable");
-                }}
-                onFocusVehicle={handleFocusVehicleOnMap}
-              />
-            )}
+              {activeTab === "stats" && (
+                <StatsView
+                  stops={stops}
+                  routes={Object.values(routes)}
+                  liveIncidents={liveIncidentCount}
+                  onOpenDisruptions={() => {
+                    setDisruptionsOpen(true);
+                    setActiveTab("timetable");
+                  }}
+                  onFocusVehicle={handleFocusVehicleOnMap}
+                />
+              )}
 
-            {activeTab === "timetable" && (
-              <TimetableView
-                stops={stops}
-                liveVehicles={liveVehicles}
-                onFocusTrip={handleFocusTripOnMap}
-                serviceRange={gtfsMeta?.serviceRange ?? null}
-                archiveRange={gtfsMeta?.archiveRange ?? null}
-                disruptionsOpen={isDisruptionsOpen}
-                onDisruptionsOpenChange={setDisruptionsOpen}
-              />
-            )}
+              {activeTab === "timetable" && (
+                <TimetableView
+                  stops={stops}
+                  liveVehicles={liveVehicles}
+                  onFocusTrip={handleFocusTripOnMap}
+                  serviceRange={gtfsMeta?.serviceRange ?? null}
+                  archiveRange={gtfsMeta?.archiveRange ?? null}
+                  disruptionsOpen={isDisruptionsOpen}
+                  onDisruptionsOpenChange={setDisruptionsOpen}
+                />
+              )}
 
-            {activeTab === "parking" && (
-              <ParkingView
-                routes={Object.values(routes)}
-                onFocusVehicle={handleFocusVehicleOnMap}
-              />
-            )}
+              {activeTab === "parking" && (
+                <ParkingView
+                  routes={Object.values(routes)}
+                  onFocusVehicle={handleFocusVehicleOnMap}
+                />
+              )}
 
-            {activeTab === "planner" && <RoutePlannerView stops={stops} />}
+              {activeTab === "planner" && <RoutePlannerView stops={stops} />}
 
-            {activeTab === "fleet" && <FleetView routes={mvkRoutes} onFocusTrip={handleFocusTripOnMap} />}
+              {activeTab === "fleet" && <FleetView routes={mvkRoutes} onFocusTrip={handleFocusTripOnMap} />}
 
-            {activeTab === "reliability" && <ReliabilityView />}
+              {activeTab === "reliability" && <ReliabilityView />}
+            </Suspense>
           </div>
 
           <MobileTabBar

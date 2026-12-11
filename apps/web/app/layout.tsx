@@ -41,16 +41,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="hu" className="h-full">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
+        {/* a felület betűi rögtön induljanak, ne csak a CSS feldolgozása után */}
+        <link rel="preload" href="/fonts/v1/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/v1/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
       <body className="h-full overflow-hidden bg-app text-ink">
         <div id="root" className="h-full flex flex-col">

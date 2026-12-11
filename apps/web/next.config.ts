@@ -77,6 +77,11 @@ const nextConfig: NextConfig = {
         source: "/map-assets/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+      // a betűk mappája verziózott (fonts/vN): új betűkészlet új mappába kerül
+      {
+        source: "/fonts/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
       {
         source: "/map-assets/:path*.pbf",
         headers: [{ key: "Content-Type", value: "application/x-protobuf" }],
