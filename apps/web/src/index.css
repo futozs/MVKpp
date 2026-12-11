@@ -194,7 +194,7 @@
 /* a jármű buborékja (vehiclePopup.ts) */
 .vp {
   width: max-content;
-  min-width: 264px;
+  min-width: min(300px, calc(100vw - 44px));
   max-width: min(372px, calc(100vw - 44px));
 }
 .vp-head {
@@ -350,6 +350,9 @@
 }
 .vp-feat--ok {
   --feat: var(--ontime);
+}
+.vp-feat--info {
+  --feat: var(--early);
 }
 .vp-feat--warn {
   --feat: var(--nosignal);

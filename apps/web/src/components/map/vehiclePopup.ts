@@ -15,13 +15,19 @@ function estimateNote(raw: LiveVehicle): string | null {
   return "menetrendből becsült helyzet";
 }
 
-type Feature = { icon: PopupIcon; label: string; tone: "ok" | "warn" | "off"; struck?: boolean };
+type Feature = { icon: PopupIcon; label: string; tone: "ok" | "info" | "warn" | "off"; struck?: boolean };
 
-const BODY_TEXT: Record<FleetBody, string> = { solo: "szóló", articulated: "csuklós", midi: "midibusz", tram: "villamos" };
+const BODY_FEATURE: Record<FleetBody, Feature> = {
+  solo: { icon: "bus", label: "szóló", tone: "info" },
+  articulated: { icon: "articulated", label: "csuklós", tone: "info" },
+  midi: { icon: "bus", label: "midibusz", tone: "info" },
+  tram: { icon: "tram", label: "villamos", tone: "info" },
+};
 
-/** A típus tulajdonságai piktogramként: padló, klíma, hajtás. */
+/** A típus tulajdonságai piktogramként: karosszéria, padló, klíma, hajtás. */
 function fleetFeatures(t: FleetType): Feature[] {
   const all: (Feature | null)[] = [
+    t.body ? BODY_FEATURE[t.body] : null,
     t.lowFloor === true
       ? { icon: "accessible", label: "alacsony padló", tone: "ok" }
       : t.lowFloor === false
@@ -67,7 +73,7 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
   const idTitle = rail ? "Vonatszám" : ghost ? "Valószínű pályaszám (forda szerint)" : "Pályaszám";
   const plate = rail || ghost ? null : regional ? displayVehicleId(raw.id, raw.plate) : raw.plate ? plateText(raw.plate) : null;
   const speed = raw.speed != null && !raw.estimated ? Math.round(raw.speed * 3.6) : null;
-  const model = type ? [fleetModelShort(type), type.body ? BODY_TEXT[type.body] : null].filter(Boolean).join(" · ") : null;
+  const model = type ? fleetModelShort(type) : null;
   // a teljes típusnév és évszám csak súgóként
   const modelTitle = type ? (fleetTypeTitle(type) ?? "") : "";
 
