@@ -14,6 +14,7 @@
  * Üzenetformátum: JSON, permessage-deflate tömörítéssel.
  */
 import type { IncomingMessage, Server } from "node:http";
+import { gzipSync } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 import {
   isMvkId,
@@ -46,7 +47,24 @@ import type { FleetBoard } from "./fleet.ts";
 import type { TrafficMonitor } from "./traffic.ts";
 import type { VehiclePredictor } from "./predict.ts";
 
-type Client = { ws: WebSocket; topics: Set<string>; userId: string | null; deviceId: string | null; alive: boolean };
+/** `gz`: a kliens kéri, hogy a nagy üzenet gzip-pel tömörített bináris keretben jöjjön (a web igen, az iOS nem) */
+type Client = { ws: WebSocket; topics: Set<string>; userId: string | null; deviceId: string | null; alive: boolean; gz: boolean };
+
+/** ennél rövidebb üzenetet nem tömörítünk (a gzip fejléce többe kerülne) */
+const GZ_MIN_BYTES = 1024;
+
+/**
+ * Egy kimenő üzenet: a szöveg és (első kérésre) a tömörített alakja. Egy témára
+ * feliratkozott összes kliens ugyanazt a tömörített puffert kapja: a gzip
+ * üzenetenként egyszer fut, nem kliensenként (a permessage-deflate kliensenként tömörítene).
+ */
+class Out {
+  private z: Buffer | null = null;
+  constructor(readonly text: string) {}
+  gz(): Buffer {
+    return (this.z ??= gzipSync(this.text, { level: 6 }));
+  }
+}
 
 const MAX_TOPICS = 40;
 const STOP_LIMIT = 10;
@@ -120,14 +138,14 @@ export class Hub {
   }
 
   private onConnection(ws: WebSocket, _req: IncomingMessage) {
-    const c: Client = { ws, topics: new Set(), userId: null, deviceId: null, alive: true };
+    const c: Client = { ws, topics: new Set(), userId: null, deviceId: null, alive: true, gz: false };
     this.clients.add(c);
     this.stats.connections++;
     ws.on("pong", () => (c.alive = true));
     ws.on("close", () => this.drop(c));
     ws.on("error", () => this.drop(c));
     ws.on("message", (raw) => {
-      let msg: { t?: string; topics?: unknown; token?: string; deviceId?: string };
+      let msg: { t?: string; topics?: unknown; token?: string; deviceId?: string; gz?: unknown };
       try {
         msg = JSON.parse(String(raw));
       } catch {
@@ -138,7 +156,11 @@ export class Hub {
     this.send(c, { t: "hello", now: nowUnix(), serviceDate: this.engine.today });
   }
 
-  private async handle(c: Client, msg: { t?: string; topics?: unknown; token?: string; deviceId?: string }) {
+  private async handle(c: Client, msg: { t?: string; topics?: unknown; token?: string; deviceId?: string; gz?: unknown }) {
+    if (msg.t === "caps") {
+      c.gz = msg.gz === true;
+      return;
+    }
     if (msg.t === "ping") return this.send(c, { t: "pong", now: nowUnix() });
     if (msg.t === "auth" && typeof msg.token === "string") {
       const r = await sql<{ user_id: string }>(`SELECT user_id FROM user_session WHERE token_hash = $1 AND expires_at > now()`, [sha256Hex(msg.token)]);
@@ -363,7 +385,7 @@ export class Hub {
         // a törölt jármű módját már nem tudjuk: a régi téma csak az MVK-azonosítókat kapja
         const d = topic === "vehicles" ? del.filter((id) => isMvkId(id)) : del;
         if (!u.length && !d.length) continue;
-        const msg = JSON.stringify({ t: "vehicles", topic, upd: u, del: d, at: this.engine.snapshot.fetchedAt });
+        const msg = new Out(JSON.stringify({ t: "vehicles", topic, upd: u, del: d, at: this.engine.snapshot.fetchedAt }));
         for (const c of subs) this.sendRaw(c, msg);
       }
     }
@@ -402,7 +424,7 @@ export class Hub {
     if (this.lastSent.get(topic) === body) return;
     this.lastSent.set(topic, body);
     // a téma is megy: a kliens ebből tudja, melyik feliratkozásé (stop:<id>@modes)
-    const msg = JSON.stringify({ ...payload, topic });
+    const msg = new Out(JSON.stringify({ ...payload, topic }));
     for (const c of this.subscribers(topic)) this.sendRaw(c, msg);
   }
 
@@ -410,7 +432,7 @@ export class Hub {
     const topic = `runs:${r.serviceDate.replace(/-/g, "")}`;
     const subs = this.subs.get(topic);
     if (subs) {
-      const msg = JSON.stringify({ t: "runs", date: topic.slice(5), upd: { [r.tripId]: journalRecord(r, this.engine.matcher.liveDelay(r.tripId, nowUnix())) } });
+      const msg = new Out(JSON.stringify({ t: "runs", date: topic.slice(5), upd: { [r.tripId]: journalRecord(r, this.engine.matcher.liveDelay(r.tripId, nowUnix())) } }));
       for (const c of subs) this.sendRaw(c, msg);
     }
     const tt = `trip:${r.tripId}`;
@@ -436,10 +458,10 @@ export class Hub {
   }
 
   private send(c: Client, data: unknown) {
-    this.sendRaw(c, JSON.stringify(data));
+    this.sendRaw(c, new Out(JSON.stringify(data)));
   }
 
-  private sendRaw(c: Client, msg: string) {
+  private sendRaw(c: Client, out: Out | string) {
     if (c.ws.readyState !== c.ws.OPEN) return;
     // Lassú kliens (nagy puffer): a kihagyott különbség-üzenet örökre elveszne (szellem-buszok),
     // ezért bontjuk  újracsatlakozáskor a teljes állapotot kapja.
@@ -447,9 +469,16 @@ export class Hub {
       c.ws.terminate();
       return;
     }
-    c.ws.send(msg);
+    const text = typeof out === "string" ? out : out.text;
     this.stats.messages++;
-    this.stats.bytes += msg.length;
+    if (c.gz && typeof out !== "string" && text.length >= GZ_MIN_BYTES) {
+      const buf = out.gz();
+      c.ws.send(buf, { binary: true, compress: false });
+      this.stats.bytes += buf.length;
+      return;
+    }
+    c.ws.send(text);
+    this.stats.bytes += text.length;
   }
 
   status() {

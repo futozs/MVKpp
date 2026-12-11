@@ -28,6 +28,10 @@ export function serverNow(): number {
   return Date.now() / 1000 + serverOffsetS;
 }
 
+function gunzipText(buf: ArrayBuffer): Promise<string> {
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+}
+
 class RealtimeClient {
   private ws: WebSocket | null = null;
   private listeners = new Map<string, Set<Listener>>();
@@ -54,32 +58,22 @@ class RealtimeClient {
       return;
     }
     this.ws = ws;
+    ws.binaryType = "arraybuffer";
+    let inbox: Promise<void> = Promise.resolve();
     ws.onopen = () => {
       this.retry = 0;
       this.setConnected(true);
+      // A nagy üzeneteket a szerver egyszer tömöríti (gzip, bináris keret), és úgy küldi mindenkinek.
+      if (typeof DecompressionStream !== "undefined") ws.send(JSON.stringify({ t: "caps", gz: true }));
       if (this.auth) ws.send(JSON.stringify({ t: "auth", token: this.auth.token, deviceId: this.auth.deviceId }));
       const topics = [...this.listeners.keys()];
       if (topics.length) ws.send(JSON.stringify({ t: "sub", topics }));
     };
     ws.onmessage = (e) => {
       this.lastMsgAt = Date.now();
-      let m: Msg;
-      try {
-        m = JSON.parse(String(e.data));
-      } catch {
-        return;
-      }
-      // A szerver órája (pl. egy visszajátszott napon a kliensétől eltér): a „hello”-ból.
-      if (m.t === "hello" && typeof m.now === "number") {
-        serverOffsetS = m.now - Date.now() / 1000;
-        clockVersion++;
-        for (const l of this.statusListeners) l();
-      }
-      for (const l of this.globalListeners) l(m);
-      const topic = topicOf(m);
-      if (!topic) return;
-      if ("data" in m) this.lastState.set(topic, m);
-      for (const l of this.listeners.get(topic) ?? []) l(m);
+      // a kibontás azonnal indul, a feldolgozás az érkezés sorrendjében marad
+      const text = typeof e.data === "string" ? Promise.resolve(e.data) : gunzipText(e.data as ArrayBuffer);
+      inbox = inbox.then(() => text).then((t) => this.dispatch(t), () => {});
     };
     ws.onclose = () => {
       // Egy már lecserélt (újraélesztett) kapcsolat késve érkező lezárása ne bontsa az élőt.
@@ -89,6 +83,26 @@ class RealtimeClient {
       if (this.listeners.size || this.globalListeners.size) this.schedule();
     };
     ws.onerror = () => ws.close();
+  }
+
+  private dispatch(raw: string) {
+    let m: Msg;
+    try {
+      m = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    // A szerver órája (pl. egy visszajátszott napon a kliensétől eltér): a „hello”-ból.
+    if (m.t === "hello" && typeof m.now === "number") {
+      serverOffsetS = m.now - Date.now() / 1000;
+      clockVersion++;
+      for (const l of this.statusListeners) l();
+    }
+    for (const l of this.globalListeners) l(m);
+    const topic = topicOf(m);
+    if (!topic) return;
+    if ("data" in m) this.lastState.set(topic, m);
+    for (const l of this.listeners.get(topic) ?? []) l(m);
   }
 
   private schedule() {
