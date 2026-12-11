@@ -2,6 +2,7 @@
  * A hub API-ja egyetlen catch-all route handler mögött (app/api/[...path]):
  * útvonal-tábla, egységes hibakezelés, CSRF-védelem a módosító kérésekre.
  */
+import { recordError } from "@mvk/db/errors";
 
 export class HubError extends Error {
   status: number;
@@ -13,7 +14,7 @@ export class HubError extends Error {
 
 export type Ctx = { req: Request; url: URL; params: Record<string, string>; ip: string };
 type Handler = (ctx: Ctx) => Promise<Response> | Response;
-type Route = { method: string; re: RegExp; keys: string[]; fn: Handler };
+type Route = { method: string; path: string; re: RegExp; keys: string[]; fn: Handler };
 
 export function json(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
@@ -25,7 +26,7 @@ export function route(method: string, path: string, fn: Handler): Route {
     keys.push(k);
     return "/([^/]+)";
   });
-  return { method, re: new RegExp(`^${src}$`), keys, fn };
+  return { method, path, re: new RegExp(`^${src}$`), keys, fn };
 }
 
 export async function readJson<T extends Record<string, unknown>>(req: Request): Promise<Partial<T>> {
@@ -83,6 +84,7 @@ export async function dispatch(routes: Route[], req: Request): Promise<Response>
     } catch (e) {
       if (e instanceof HubError) return json({ error: e.message }, e.status);
       console.error(`[hub] ${req.method} ${url.pathname}:`, e);
+      recordError({ source: "hub", level: "error", kind: `${req.method} ${r.path}`, message: errMsg(e), stack: e instanceof Error ? (e.stack ?? null) : null, context: { path: url.pathname } });
       return json({ error: e instanceof Error ? e.message : "Belső hiba" }, 500);
     }
   }

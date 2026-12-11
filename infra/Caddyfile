@@ -18,6 +18,11 @@
 	request_body @usage {
 		max_size 8KB
 	}
+	# A böngésző hibajelentése (verem és üzenet) is korlátos.
+	@errors path /v3/errors
+	request_body @errors {
+		max_size 16KB
+	}
 
 	@worker path /ws /live/* /gtfs/* /weather /engine/* /_health /_jwt /_export /_ingest /_renew /system/* /agent/* /api/* /MVK_mobilapp/*
 	handle @worker {

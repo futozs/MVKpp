@@ -2,6 +2,7 @@
 import { cached as sharedCached, cachedDays } from "@mvk/cache";
 import { isPlausibleIso, parseModes, serviceClock } from "@mvk/core";
 import { RouteMetrics } from "@mvk/core/ops/metrics";
+import { recordError } from "@mvk/db/errors";
 
 /**
  * A web API válaszidői útvonal-mintánként (a rendszer-hub /v3/admin/metrics-en
@@ -54,6 +55,14 @@ export async function dispatch(routes: Route[], req: Request): Promise<Response>
       if (e instanceof ApiError) res = json({ error: e.message }, e.status);
       else {
         console.error(`[api] ${req.method} ${url.pathname}:`, e);
+        recordError({
+          source: "web",
+          level: "error",
+          kind: `${req.method} ${r.path}`,
+          message: e instanceof Error ? e.message : String(e),
+          stack: e instanceof Error ? (e.stack ?? null) : null,
+          context: { path: url.pathname, query: url.search.slice(0, 300) || undefined },
+        });
         res = json({ error: "Belső hiba" }, 500);
       }
     }

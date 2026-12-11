@@ -2,7 +2,7 @@
  * A navigáció egyben állapotjelző: minden menüpont mellett az alrendszer élő
  * száma és színe (az /api/overview-ból), így az oldalsáv maga a vezérlőpult.
  */
-import { Archive, ArrowLeftRight, Boxes, Database, Gauge, HardDriveDownload, KeyRound, LayoutDashboard, ListChecks, Radio, Rocket, ScrollText, Smartphone, Users, BellRing } from "lucide-react";
+import { Archive, ArrowLeftRight, Boxes, Bug, Database, Gauge, HardDriveDownload, KeyRound, LayoutDashboard, ListChecks, Radio, Rocket, ScrollText, Smartphone, Users, BellRing } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { isErr } from "@/lib/api";
 import { ago, bytes, duration } from "@/lib/format";
@@ -48,6 +48,17 @@ export const NAV: NavGroup[] = [
           if (!o.probes.length) return null;
           const ok = o.probes.filter((p) => p.ok).length;
           return { text: `${ok}/${o.probes.length}`, tone: ok === o.probes.length ? "ok" : "warn" };
+        },
+      },
+      {
+        href: "/hibak",
+        label: "Hibák",
+        icon: Bug,
+        readout: (o) => {
+          if (!o.errors || isErr(o.errors)) return null;
+          const { open, openErrors } = o.errors;
+          if (!open) return { text: "nincs", tone: "ok" };
+          return { text: `${open} nyitott`, tone: openErrors ? "crit" : "warn" };
         },
       },
       { href: "/naplok", label: "Naplók", icon: ScrollText },

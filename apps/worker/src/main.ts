@@ -16,6 +16,7 @@ import pg from "pg";
 import { cacheStatus, closeCache } from "@mvk/cache";
 import { nowUnix, serviceClock, shiftIso } from "@mvk/core";
 import { closeDb, databaseUrl, dbReady } from "@mvk/db";
+import { flushErrors } from "@mvk/db/errors";
 import { migrate } from "@mvk/db/migrate";
 import { config } from "./config.ts";
 import { Engine } from "./engine.ts";
@@ -298,6 +299,7 @@ async function main() {
     await boss.stop({ graceful: true, timeout: 5000 }).catch(() => {});
     stopping = true;
     await activeListener?.end().catch(() => {});
+    await flushErrors();
     await closeDb();
     await closeCache();
     process.exit(0);

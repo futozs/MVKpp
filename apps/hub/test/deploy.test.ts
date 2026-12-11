@@ -7,7 +7,7 @@ describe("deployScript", () => {
 
   it("pulls, builds, swaps worker+web with a health wait, and replaces the hub last", () => {
     const s = deployScript({ ...base, pull: true, services: ["worker", "web", "hub"] });
-    const order = ["git pull --ff-only", "build worker web hub", "up -d --no-deps worker web", "Health.Status", "up -d --no-deps hub"].map((x) => s.indexOf(x));
+    const order = ["git merge --ff-only", "build worker web hub", "up -d --no-recreate --no-build $infra", "up -d --no-deps worker web", "Health.Status", "up -d --no-deps hub"].map((x) => s.indexOf(x));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(s.startsWith("set -eu")).toBe(true);
@@ -15,7 +15,7 @@ describe("deployScript", () => {
 
   it("skips git and the hub when not asked", () => {
     const s = deployScript({ ...base, pull: false, services: ["web"] });
-    expect(s).not.toContain("git pull");
+    expect(s).not.toContain("git fetch");
     expect(s).not.toContain("--no-deps hub");
     expect(s).toContain("up -d --no-deps web");
   });

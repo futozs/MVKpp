@@ -1,5 +1,6 @@
 /** Egysoros, időbélyeges napló  a konténer stdout-ja a forrás (docker logs). */
 import { LogRing, parseLogLine, type LogLevel } from "@mvk/core/ops/logRing";
+import { recordError } from "@mvk/db/errors";
 
 type Level = "info" | "warn" | "error";
 const time = () => new Date().toISOString().slice(11, 19);
@@ -11,6 +12,8 @@ function write(level: Level, tag: string, msg: string, extra?: unknown) {
   const line = `${time()} ${level === "info" ? " " : level === "warn" ? "!" : "✖"} [${tag}] ${msg}`;
   const tail = extra === undefined ? "" : ` ${extra instanceof Error ? extra.message : JSON.stringify(extra)}`;
   (level === "error" ? console.error : console.log)(line + tail);
+  // a hibák és figyelmeztetések a rendszer-hub „Hibák” oldalára is (csoportosítva, kötegelve)
+  if (level !== "info") recordError({ source: "worker", level, kind: tag, message: msg + tail, stack: extra instanceof Error ? (extra.stack ?? null) : null });
 }
 
 export const log = {

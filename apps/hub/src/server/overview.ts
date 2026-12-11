@@ -9,6 +9,7 @@ import { diskUsage, listBackups } from "./backup.ts";
 import { gitStatus } from "./deploy.ts";
 import { dockerAvailable, listContainers } from "./docker.ts";
 import { env } from "./env.ts";
+import { errorSummary } from "./errors.ts";
 import { settle } from "./http.ts";
 import { latestProbes } from "./probes.ts";
 import { webJson, workerJson } from "./services.ts";
@@ -41,7 +42,7 @@ export function upstreamErrorPct(m: WorkerMetrics | null): number | null {
 }
 
 export async function overview() {
-  const [worker, web, live, containers, git, usage, accounts, dbSize, agents] = await Promise.all([
+  const [worker, web, live, containers, git, usage, accounts, dbSize, agents, errors] = await Promise.all([
     settle(workerJson<WorkerMetrics>("/system/metrics?window=15")),
     settle(webJson<WebMetrics>("/v3/admin/metrics?window=15")),
     settle(workerJson<{ clients: number; signedIn: number; devices: number; topics: Record<string, number> }>("/system/live")),
@@ -58,6 +59,7 @@ export async function overview() {
     settle(sqlOne<{ n: number; week: number }>(`SELECT count(*)::int AS n, count(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS week FROM app_user`)),
     settle(sqlOne<{ bytes: number }>(`SELECT pg_database_size(current_database()) AS bytes`)),
     settle(sql<{ agentId: string; lastSeenAt: string; info: Record<string, unknown> }>(`SELECT agent_id AS "agentId", last_seen_at AS "lastSeenAt", info FROM agent_heartbeat ORDER BY last_seen_at DESC`)),
+    settle(errorSummary()),
   ]);
   const w = isErr(worker) ? null : worker;
   const backups = listBackups();
@@ -101,5 +103,6 @@ export async function overview() {
     backups: { count: backups.length, last: backups[0] ?? null, totalBytes: backups.reduce((a, b) => a + b.bytes, 0) },
     disk,
     probes,
+    errors,
   };
 }

@@ -11,6 +11,7 @@ import { activeQueries, cancelQuery, dailyGrowth, dbOverview } from "./dbstats.t
 import { dockerAvailable, volumeUsage } from "./docker.ts";
 import { env } from "./env.ts";
 import { HubError, json, readJson, route, settle } from "./http.ts";
+import { deleteError, errorDetail, listErrors, resolveAll, setResolved, type ErrorStatus } from "./errors.ts";
 import { pushOverview } from "./ops.ts";
 import { workerJson } from "./services.ts";
 import { runningExclusive, startTask } from "./tasks.ts";
@@ -170,4 +171,30 @@ const miscRoutes = [
   route("GET", "/api/audit", async ({ url }) => json({ rows: await recentAudit(int(url.searchParams.get("limit"), 100, 1, 500)) })),
 ];
 
-export const dataRoutes = [...userRoutes, ...usageRoutes, ...dbRoutes, ...backupRoutes, ...archiveRoutes, ...miscRoutes];
+const errorRoutes = [
+  route("GET", "/api/errors", async ({ url }) => {
+    const st = url.searchParams.get("status");
+    const status: ErrorStatus = st === "resolved" || st === "all" ? st : "open";
+    return json({ errors: await listErrors({ status, source: url.searchParams.get("source"), level: url.searchParams.get("level"), limit: int(url.searchParams.get("limit"), 200, 1, 1000) }) });
+  }),
+  route("GET", "/api/errors/:fp", async ({ params }) => {
+    const d = await errorDetail(params.fp);
+    if (!d) throw new HubError(404, "nincs ilyen hiba");
+    return json(d);
+  }),
+  route("POST", "/api/errors/:fp/resolve", async ({ params }) => json({ ok: await setResolved(params.fp, true) })),
+  route("POST", "/api/errors/:fp/reopen", async ({ params }) => json({ ok: await setResolved(params.fp, false) })),
+  route("POST", "/api/errors/:fp/delete", async ({ params, ip }) => {
+    const ok = await deleteError(params.fp);
+    await audit("error:delete", params.fp, ok, null, ip);
+    return json({ ok });
+  }),
+  route("POST", "/api/errors-resolve-all", async ({ req, ip }) => {
+    const b = await readJson<{ source: string }>(req);
+    const n = await resolveAll(typeof b.source === "string" ? b.source : null);
+    await audit("error:resolve-all", b.source ?? null, true, { n }, ip);
+    return json({ resolved: n });
+  }),
+];
+
+export const dataRoutes = [...userRoutes, ...usageRoutes, ...dbRoutes, ...backupRoutes, ...archiveRoutes, ...errorRoutes, ...miscRoutes];

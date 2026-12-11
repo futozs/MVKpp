@@ -128,3 +128,8 @@ export function saveTimetableView(view: TimetableView) {
   cachedTimetable = view.routeId ? view : null;
   write(TIMETABLE_KEY, view);
 }
+
+/** a legutóbb mentett nézet (a hibajelentéshez: melyik oldalon történt) */
+export function lastSavedTab(): string | null {
+  return read<Partial<ViewState>>(VIEW_KEY, Infinity)?.data.tab ?? null;
+}

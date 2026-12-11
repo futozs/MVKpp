@@ -189,6 +189,10 @@ export function deployScript(opts: { pull: boolean; services: Deployable[]; comp
   lines.push(`echo "▸ build: ${opts.services.join(" ")}"`, `${dc} build ${opts.services.join(" ")}`);
   if (others.length) {
     lines.push(
+      // A compose-ba újonnan felvett kiszolgáló (pl. a Redis) is induljon el; a futókat nem bántjuk.
+      'echo "▸ a kiszolgálók (adatbázis, gyorsítótár, csempék, proxy) megvannak-e"',
+      `infra=$(${dc} config --services | grep -vxE 'worker|web|hub' | tr '\n' ' ')`,
+      `if [ -n "$infra" ]; then ${dc} up -d --no-recreate --no-build $infra; fi`,
       `echo "▸ csere: ${others.join(" ")}"`,
       `${dc} up -d --no-deps ${others.join(" ")}`,
       'echo "▸ várakozás az egészséges állapotra"',

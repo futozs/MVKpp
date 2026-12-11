@@ -84,6 +84,7 @@ export type Overview = {
   backups: { count: number; last: BackupMeta | null; totalBytes: number };
   disk: Disk;
   probes: Probe[];
+  errors: Maybe<{ open: number; openErrors: number; today: number }>;
 };
 
 export type TaskLine = { at: number; text: string; level: "info" | "error" | "step" };

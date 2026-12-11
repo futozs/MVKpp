@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { installErrorReporting } from "@/lib/errorReport";
 
 /** Ugyanaz, mint a régi main.tsx-ben: csak éles buildben, az oldal betöltése után. */
 function registerServiceWorker() {
@@ -24,6 +25,7 @@ export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
 
   useEffect(registerServiceWorker, []);
+  useEffect(installErrorReporting, []);
 
   return (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
