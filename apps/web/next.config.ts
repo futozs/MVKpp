@@ -47,6 +47,8 @@ const MONOREPO_ROOT = path.join(__dirname, "..", "..");
 const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
+  // A memoizálást a fordító végzi; a szabályt sértő komponenseket magától kihagyja.
+  reactCompiler: true,
   // A workspace-csomagok TypeScript-forrásként érkeznek (.ts importokkal).
   transpilePackages: ["@mvk/api", "@mvk/cache", "@mvk/core", "@mvk/db"],
   serverExternalPackages: ["pg", "@prisma/adapter-pg", "@simplewebauthn/server", "ioredis"],
