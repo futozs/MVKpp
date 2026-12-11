@@ -28,6 +28,9 @@ function vehicleMatches(v: LiveVehicle, raw: string, digits: string | null): boo
     const qv = compact(raw);
     return qv.length >= 2 && /^[A-Z0-9]+$/.test(qv) && compact(displayVehicleId(v.id, v.plate)).includes(qv);
   }
+  // az MVK-busz a valódi rendszámára is (pl. „RIW859”), ha a MÁV+ már küldte
+  const qv = compact(raw);
+  if (v.plate && qv.length >= 3 && /[A-Z]/.test(qv) && compact(v.plate).includes(qv)) return true;
   return Boolean(digits && v.id.includes(digits));
 }
 

@@ -9,6 +9,7 @@ import { EventEmitter } from "node:events";
 import {
   buildSnapshot,
   isMvkId,
+  mvkPlateOf,
   nowUnix,
   resolveTrip,
   serviceClock,
@@ -81,6 +82,8 @@ export class Engine extends EventEmitter<EngineEvents> {
   readonly sources = new SourceManager();
   /** járművenként a rendszám (Volán, és az MVK-é a tartalékból)  a vehicle táblába */
   private labels = new Map<string, string>();
+  /** MVK-pályaszám → valódi rendszám (a MÁV+ felirata szerint; a natív MVK-feed nem küldi) */
+  private plates = new Map<string, string>();
   /** menetenként a jelek forrása (mvk / otp2) */
   private runSource = new Map<string, string>();
   /** a MÁV+ hívásszámlálók napi nullpontja (a kliens számlálói a futás eleje óta nőnek) */
@@ -118,7 +121,7 @@ export class Engine extends EventEmitter<EngineEvents> {
     this.matcher = new TripMatcher((ts) => feeds.daysAt(ts), {
       // Visszajátszáskor a pontok már az adatbázisban vannak.
       ping: (p) => {
-        if (!this.replaying) this.persister.ping(p, this.labels.get(p.vehicleId) ?? null);
+        if (!this.replaying) this.persister.ping(p, (isMvkId(p.vehicleId) ? this.plates.get(p.vehicleId) : this.labels.get(p.vehicleId)) ?? null);
       },
       runOpened: (r) => this.onRun(r),
       runUpdated: (r) => this.onRun(r),
@@ -263,6 +266,10 @@ export class Engine extends EventEmitter<EngineEvents> {
       const days = this.feeds.daysAt(now).map((d) => d.day);
       const regional = this.regional?.vehicles() ?? [];
       const otpMvk = this.regional?.mvkVehicles() ?? [];
+      for (const v of otpMvk) {
+        const plate = mvkPlateOf(v.label);
+        if (plate) this.plates.set(v.id, plate);
+      }
       const extraPreds = this.regional?.extraPreds() ?? [];
       const base = { offset: clock.offset, days, midnightUnix: clock.midnightUnix, now };
       // Egy 200-as, de nem protobuf válasz (karbantartási oldal) is kiesés: a dekódolás dönti el.
@@ -351,6 +358,10 @@ export class Engine extends EventEmitter<EngineEvents> {
       snap.source = fallback ? "otp2" : "mvk";
       snap.regionalAt = this.regional?.at ?? 0;
       markAdventVehicles(snap.decoded, clock.iso);
+      for (const v of snap.decoded) {
+        const plate = isMvkId(v.id) ? this.plates.get(v.id) : undefined;
+        if (plate) v.plate = plate;
+      }
       this.snapshot = snap;
       const ok = fallback ? otpMvk.length > 0 : positions != null && errs.length === 0;
       if (!ok) {
@@ -387,7 +398,7 @@ export class Engine extends EventEmitter<EngineEvents> {
       if (v.ts > now + 120 || v.ts < now - 6 * 3600) continue;
       if (v.ts <= (this.lastTs.get(v.id) ?? 0)) continue;
       this.lastTs.set(v.id, v.ts);
-      if (v.label) this.labels.set(v.id, v.label);
+      if (v.label && !isMvkId(v.id)) this.labels.set(v.id, v.label);
       this.matcher.push({ vehicleId: v.id, ts: v.ts, lat: v.lat, lon: v.lon, speed: v.speed, bearing: v.bearing, rtTripId: v.rtTripId });
       if (isMvkId(v.id)) {
         this.poll.pingsKept++;

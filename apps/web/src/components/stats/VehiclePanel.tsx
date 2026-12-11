@@ -24,7 +24,7 @@ import { QueryBoundary, SearchablePicker } from "./PanelState";
 import { useStatsQuery } from "./useStatsQuery";
 import { useFavoriteVehicles } from "@/hooks/useFavoriteVehicles";
 import { cn } from "@/lib/utils";
-import { displayVehicleId, isRegionalId, modesParam, useEnabledModes } from "@/lib/modes";
+import { displayVehicleId, isRegionalId, modesParam, plateText, useEnabledModes } from "@/lib/modes";
 import type { Route } from "@/types";
 
 /** a menet vonala a statisztikában: a regionálisé a vonal azonosítója, a feliratra a rövid neve kell */
@@ -288,8 +288,8 @@ export function VehiclePanel({
                 .map((v) => ({
                   id: v.vehicle_id,
                   label: displayVehicleId(v.vehicle_id),
-                  sub: KIND_SUB[v.kind],
-                  search: v.vehicle_id,
+                  sub: v.plate ? plateText(v.plate) : KIND_SUB[v.kind],
+                  search: `${v.vehicle_id} ${v.plate ?? ""}`,
                 }))}
               isFavorite={isFavoriteVehicle}
               onToggleFavorite={toggleFavoriteVehicle}
@@ -389,6 +389,11 @@ export function VehiclePanel({
 
                   {s ? (
                     <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground tabular-nums">
+                      {detailQ.data?.plate ? (
+                        <span>
+                          rendszám <span className="font-mono font-semibold text-foreground">{plateText(detailQ.data.plate)}</span>
+                        </span>
+                      ) : null}
                       {fleetType ? (
                         <span>
                           {fleetType.model ? (

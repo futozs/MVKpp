@@ -72,3 +72,12 @@ export function rtFromOtp(v: OtpVehiclePosition): RtVehicle | null {
 
 /** Az MVK-s jármű-e (a tartalék forrásnál ezek mennek az MVK-ágra). */
 export const isMvkVehicle = (v: OtpVehiclePosition) => v.vehicleId.startsWith(MVK);
+
+/**
+ * Az MVK-jármű valódi rendszáma a MÁV+ feliratából: „REM855 (73)” → „REM855”,
+ * „AAFB790 (708)” → „AAFB790”. A villamosé csupa nulla („000602 (602)”): annak nincs.
+ */
+export function mvkPlateOf(label: string | null | undefined): string | null {
+  const raw = (label ?? "").split("(")[0].replace(/[\s-]/g, "").toUpperCase();
+  return /^[A-Z]{3,4}\d{3}$/.test(raw) ? raw : null;
+}

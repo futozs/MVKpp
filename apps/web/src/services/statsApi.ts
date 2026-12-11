@@ -87,6 +87,8 @@ export type VehicleListItem = {
   days: number;
   last_date: string | null;
   dist_km: number;
+  /** az MVK-jármű valódi rendszáma, ha a MÁV+ már küldte */
+  plate?: string | null;
 };
 
 export type VehicleDay = {
@@ -133,6 +135,7 @@ export type VehicleDetail = {
   runs: VehicleRun[];
   /** v3: azok a napok (újabb elöl), amelyeken a jármű ténylegesen közlekedett */
   days?: string[];
+  plate?: string | null;
 };
 
 export type TrackPoint = [number, number, number, number | null, number | null];

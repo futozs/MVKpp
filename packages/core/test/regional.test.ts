@@ -286,7 +286,7 @@ describe("OTP2 járművek a snapshotban", () => {
     const v = snap.decoded.find((x) => x.id === "1644")!;
     expect(v.tripId).toBe("10836_2022_052000_AZE");
     expect(v.label).toBe("BUS");
-    expect(v.plate).toBe("NID044 (1644)");
+    expect(v.plate).toBe("NID044");
     expect(v.timestamp).toBe(now - 10 + 3600);
   });
 

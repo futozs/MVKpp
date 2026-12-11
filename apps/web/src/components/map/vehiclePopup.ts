@@ -1,6 +1,6 @@
 import type { LiveVehicle } from "@/types";
 import { boardVehicle } from "@/components/ride/RideLayer";
-import { displayVehicleId } from "@/lib/modes";
+import { displayVehicleId, isRegionalId, plateText } from "@/lib/modes";
 import { vehicleDelay } from "./filter/filterState";
 import { escapeHtml, safeHex } from "./vehicleIcon";
 import { serverNow } from "@/lib/realtime";
@@ -33,7 +33,9 @@ export function vehiclePopupHtml(raw: LiveVehicle, actions = true): string {
   const idText = rail ? escapeHtml(`${raw.trainNo ?? ""}${raw.trainName ? ` ${raw.trainName}` : ""}`.trim() || "") : escapeHtml(displayVehicleId(raw.id, raw.plate));
   // a jel nélküli menetnek nincs ismert busza: a forda szerinti tipp, ha van
   const ghost = raw.id.startsWith("~");
-  const idPart = ghost ? (raw.likelyId ? `Valószínűleg ${escapeHtml(raw.likelyId)}` : null) : `${idTitle} ${idText}`;
+  // az MVK-busznál a pályaszám mellé a valódi rendszám (ha a MÁV+ már küldte)
+  const mvkPlate = !rail && raw.plate && !isRegionalId(raw.id) ? ` · ${escapeHtml(plateText(raw.plate))}` : "";
+  const idPart = ghost ? (raw.likelyId ? `Valószínűleg ${escapeHtml(raw.likelyId)}` : null) : `${idTitle} ${idText}${mvkPlate}`;
   const delay = vehicleDelay(raw);
   const mav = raw.delaySec != null && raw.mode !== "bus" && raw.mode !== "tram" ? " (MÁV)" : "";
   const delayMin = delay == null ? 0 : Math.round(Math.abs(delay) / 60);

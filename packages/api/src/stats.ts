@@ -3,7 +3,7 @@
  * új (javított) adatokra építve. Minden szám mögött valódi esemény van:
  * a késés a megálló-eseményekből, a percentilisek a Timescale-aggregátumból.
  */
-import { budapestOffsetSec, dayInfo, serviceClock, shiftIso } from "@mvk/core";
+import { budapestOffsetSec, dayInfo, isMvkId, mvkPlateOf, serviceClock, shiftIso } from "@mvk/core";
 import { sql, sqlOne } from "@mvk/db";
 import { ApiError, body, byDay, cached, dispatch, intParam, isoDate, json, route, scopeOf, scopeSql, type Route } from "./http.ts";
 
@@ -38,15 +38,15 @@ const routes: Route[] = [
     const sc = scopeOf(url);
     return json({
       vehicles: await cached(`vehicles:${sc.key}`, 5 * 60_000, () =>
-        sql(
-          `SELECT v.vehicle_id, coalesce(v.kind, CASE WHEN v.vehicle_id LIKE '1:%' THEN 'RAIL' WHEN v.vehicle_id LIKE '%:%' THEN 'COACH' ELSE 'BUS' END) AS kind, v.last_seen, coalesce(a.runs, 0)::int AS runs, coalesce(a.days, 0)::int AS days,
+        sql<{ plate: string | null } & Record<string, unknown>>(
+          `SELECT v.vehicle_id, CASE WHEN v.vehicle_id NOT LIKE '%:%' THEN v.label END AS plate, coalesce(v.kind, CASE WHEN v.vehicle_id LIKE '1:%' THEN 'RAIL' WHEN v.vehicle_id LIKE '%:%' THEN 'COACH' ELSE 'BUS' END) AS kind, v.last_seen, coalesce(a.runs, 0)::int AS runs, coalesce(a.days, 0)::int AS days,
                   a.last_date, round(coalesce(a.dist, 0) / 1000.0)::int AS dist_km
              FROM vehicle v LEFT JOIN (
                SELECT vehicle_id, count(*) AS runs, count(DISTINCT service_date) AS days, max(service_date)::text AS last_date, sum(dist_m) AS dist
                  FROM trip_run WHERE status <> 'aborted' GROUP BY vehicle_id) a USING (vehicle_id)
             WHERE ${scopeSql(sc, "v.vehicle_id")}
             ORDER BY v.last_seen DESC`,
-        ),
+        ).then((rows) => rows.map((r) => ({ ...r, plate: mvkPlateOf(r.plate) }))),
       ),
     });
   }),
@@ -86,7 +86,9 @@ const routes: Route[] = [
           [id, date],
         )
       : null;
-    return json({ vehicleId: id, date, summary, runs, days });
+    // az MVK-é a MÁV+ feliratából mentett valódi rendszám (a villamosnak és a még nem látottnak nincs)
+    const plate = isMvkId(id) ? mvkPlateOf((await sqlOne<{ label: string | null }>(`SELECT label FROM vehicle WHERE vehicle_id = $1`, [id]))?.label) : null;
+    return json({ vehicleId: id, date, summary, runs, days, plate });
   }),
 
   route("GET", "/stats/vehicle/:id/track", async (_req, p, url) => {

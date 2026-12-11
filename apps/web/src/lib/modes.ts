@@ -190,7 +190,7 @@ export function railVehicle(id: string): { full: string; short: string; model: s
 }
 
 /** Rendszám a magyar alakjában: `RWE771` → `RWE-771`, az új négybetűs `AAJB306` → `AA JB-306`. */
-function plateText(raw: string): string {
+export function plateText(raw: string): string {
   const now = /^([A-Z]{2})([A-Z]{2})(\d{3})$/.exec(raw);
   if (now) return `${now[1]} ${now[2]}-${now[3]}`;
   const old = /^([A-Z]{3})(\d{3})$/.exec(raw);

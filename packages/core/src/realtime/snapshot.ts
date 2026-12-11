@@ -10,7 +10,7 @@ import type { ServiceDay } from "../gtfs/service.ts";
 import { resolveTripNear } from "../gtfs/service.ts";
 import { localMidnightUnix } from "../time.ts";
 import { isMvkId, modeOfRoute, stationKeyOf } from "../transit/modes.ts";
-import type { RtVehicle } from "../transit/otp2Realtime.ts";
+import { mvkPlateOf, type RtVehicle } from "../transit/otp2Realtime.ts";
 import { isRailTrip, trainParts } from "../transit/regionalGtfs.ts";
 import type { DecodedVehicle, LiveVeh, RealtimeSnapshot, StopPrediction } from "./types.ts";
 
@@ -115,6 +115,8 @@ export function buildSnapshot(input: DecodeInput): RealtimeSnapshot {
     const mvk = isMvkId(v.id);
     const mode = modeOfRoute(routeId, r?.type ?? "");
     const tp = hit && isRailTrip(hit.trip) ? trainParts(hit.trip.shortName) : null;
+    // az MVK-é „REM855 (73)” alakban jön (a villamosé csupa nulla): csak a valódi rendszám kell
+    const plate = mvk ? mvkPlateOf(v.label) : v.label;
     const item: DecodedVehicle = {
       id: v.id,
       // A natív MVK-feedben a label a jármű fajtája; a rendszám külön mezőben jön.
@@ -135,7 +137,7 @@ export function buildSnapshot(input: DecodeInput): RealtimeSnapshot {
       routeKey: r?.key ?? routeId,
       source: "otp2",
       delaySec: v.delayS,
-      ...(v.label ? { plate: v.label } : {}),
+      ...(plate ? { plate } : {}),
       ...(tp?.no ? { trainNo: tp.no } : {}),
       ...(tp?.name ? { trainName: tp.name } : {}),
       ...(v.estimated ? { estimated: true } : {}),
