@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { Bell, UserRound } from "lucide-react";
+import { Bell, ChevronDown, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ActiveTab } from "@/types";
 import {
@@ -10,9 +10,9 @@ import {
 import { useWeather } from "@/hooks/useWeather";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./BrandMark";
-import { LiveStatus } from "./LiveStatus";
-import { AlertDot, NAV_TABS, TabBadge, tabBadge, type TabCounts } from "./navTabs";
-import { useTabBadges } from "@/lib/watchPrefs";
+import { isMvkTab, MVK_TABS, NAV_TABS, TabBadge, tabBadge, type TabCounts } from "./navTabs";
+import { MvkMenu } from "./MvkMenu";
+import { useNotificationsOn, useTabBadges } from "@/lib/watchPrefs";
 import { SettingsMenu } from "./SettingsMenu";
 import { RefreshSweep } from "./RefreshSweep";
 import { WeatherReadout } from "./WeatherReadout";
@@ -26,8 +26,6 @@ interface HeaderProps {
   isRefreshing: boolean;
   onManualRefresh: () => void;
   monitoredStopsCount: number;
-  liveIncidentCount: number;
-  fleetAlert: boolean;
   onOpenNotifications: () => void;
   onOpenAccount: () => void;
 }
@@ -35,9 +33,9 @@ interface HeaderProps {
 const INDICATOR_SPRING = { type: "spring", stiffness: 520, damping: 42, mass: 0.8 } as const;
 
 /**
- * Asztali fejléc (md+). Bal: márkajel és a fő nézetek szegmentált sávja.
- * Jobb: az élő adat állapota (a frissítéssel együtt), az időjárás, majd a
- * személyes vezérlők. Minden vezérlő 36 px magas, így egy vonalban ülnek.
+ * Asztali fejléc (md+). Bal: márkajel, a fő nézetek szegmentált sávja és az MVK
+ * menü (Flotta, Parkoló, Statisztika). Jobb: az időjárás és a személyes vezérlők
+ * (az élő adat állapota a Beállításokban). Minden vezérlő 36 px magas.
  */
 export function Header({
   activeTab,
@@ -47,12 +45,11 @@ export function Header({
   isRefreshing,
   onManualRefresh,
   monitoredStopsCount,
-  liveIncidentCount,
-  fleetAlert,
   onOpenNotifications,
   onOpenAccount,
 }: HeaderProps) {
   const weather = useWeather();
+  const notifyOn = useNotificationsOn();
 
   return (
     <header className="relative z-header hidden shrink-0 border-b border-border bg-card pt-[env(safe-area-inset-top)] md:block">
@@ -63,16 +60,10 @@ export function Header({
         <DesktopNav
           activeTab={activeTab}
           setActiveTab={setActiveTab}
-          counts={{ monitoredStopsCount, liveIncidentCount, fleetAlert }}
+          counts={{ monitoredStopsCount }}
         />
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5 pl-1 lg:gap-2">
-          <LiveStatus
-            vehicleCount={vehicleCount}
-            lastUpdated={lastUpdated}
-            isRefreshing={isRefreshing}
-            onManualRefresh={onManualRefresh}
-          />
           <WeatherReadout
             weather={weather}
             className="hidden xl:flex"
@@ -82,9 +73,11 @@ export function Header({
           <span aria-hidden className="mx-1 hidden h-6 w-px shrink-0 bg-border lg:block" />
 
           <div className="flex items-center gap-0.5">
-            <HeaderAction label="Értesítések" onClick={onOpenNotifications}>
-              <Bell aria-hidden />
-            </HeaderAction>
+            {notifyOn ? (
+              <HeaderAction label="Értesítések" onClick={onOpenNotifications}>
+                <Bell aria-hidden />
+              </HeaderAction>
+            ) : null}
             <HeaderAction
               label="Fiók és felhős mentés"
               onClick={onOpenAccount}
@@ -92,7 +85,11 @@ export function Header({
             >
               <UserRound aria-hidden />
             </HeaderAction>
-            <SettingsMenu onOpenAccount={onOpenAccount} accountItemClassName="xl:hidden" />
+            <SettingsMenu
+              onOpenAccount={onOpenAccount}
+              accountItemClassName="xl:hidden"
+              live={{ vehicleCount, lastUpdated, isRefreshing, onManualRefresh }}
+            />
           </div>
         </div>
       </div>
@@ -116,7 +113,7 @@ function DesktopNav({ activeTab, setActiveTab, counts }: DesktopNavProps) {
   return (
     <nav
       aria-label="Fő nézetek"
-      className="min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="min-w-0"
     >
       <ul className={cn("flex h-9 w-max items-center gap-0.5 p-[3px]", WELL)}>
         {NAV_TABS.map((tab) => {
@@ -161,11 +158,48 @@ function DesktopNav({ activeTab, setActiveTab, counts }: DesktopNavProps) {
                     <TabBadge {...badge} isActive={isActive} placement="inline" />
                   </span>
                 ) : null}
-                {tab.id === "fleet" && counts.fleetAlert ? <AlertDot className="relative" /> : null}
               </button>
             </li>
           );
         })}
+        <li className="h-full">
+          <MvkMenu
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            className="h-full"
+            transformOrigin="top left"
+            panelClassName="left-0 top-[calc(100%+10px)]"
+            renderTrigger={(trigger, isOpen) => {
+              const isActive = isMvkTab(activeTab);
+              const sub = MVK_TABS.find((t) => t.id === activeTab);
+              return (
+                <button
+                  type="button"
+                  {...trigger}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "relative flex h-full items-center gap-1 whitespace-nowrap rounded-md px-[7px] text-xs font-semibold transition-colors duration-fast lg:px-3 lg:text-[13px]",
+                    "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                    isActive ? "text-primary-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                    isOpen && !isActive && "bg-accent/60 text-foreground",
+                  )}
+                >
+                  {isActive ? (
+                    <motion.span
+                      aria-hidden
+                      layoutId="header-tab-indicator"
+                      transition={reduceMotion ? { duration: 0 } : INDICATOR_SPRING}
+                      className="absolute inset-0 rounded-md bg-primary shadow-[inset_0_1px_0_hsl(0_0%_100%/0.2),0_1px_2px_hsl(160_40%_2%/0.6)]"
+                    />
+                  ) : null}
+                  <span className="relative">MVK</span>
+                  {sub ? <span className="relative font-medium opacity-80">· {sub.short}</span> : null}
+                  <ChevronDown aria-hidden className={cn("relative h-3.5 w-3.5 transition-transform duration-fast", isOpen && "rotate-180")} />
+                </button>
+              );
+            }}
+          />
+        </li>
       </ul>
     </nav>
   );

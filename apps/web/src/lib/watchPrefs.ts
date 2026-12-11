@@ -41,8 +41,8 @@ export const WATCH_FEATURES: readonly PrefItem<WatchFeature>[] = [
   {
     id: "traffic",
     key: "mvk_pref_watch_traffic",
-    label: "Dugó a busz előtt",
-    hint: "Ha az ide tartó busz előtt beállt a forgalom, mennyi pluszidőt hoz.",
+    label: "Lassító a busz előtt",
+    hint: "Ha az ide tartó busz előtt lassító van, mennyi pluszidőt hoz.",
   },
   {
     id: "forecast",
@@ -76,14 +76,20 @@ export const WATCH_FEATURES: readonly PrefItem<WatchFeature>[] = [
   },
 ];
 
-export type HeaderPref = "tabBadges";
+export type HeaderPref = "tabBadges" | "notifications";
 
 export const HEADER_PREFS: readonly PrefItem<HeaderPref>[] = [
   {
+    id: "notifications",
+    key: "mvk_pref_notifications",
+    label: "Értesítések",
+    hint: "Kikapcsolva a csengő sehol nem látszik.",
+  },
+  {
     id: "tabBadges",
     key: "mvk_pref_tab_badges",
-    label: "Számlálók a füleken",
-    hint: "A Figyelő fülön a figyelt megállók száma, a Statisztikán az élő zavarok jelzése.",
+    label: "Számláló a Figyelő fülön",
+    hint: "A figyelt megállók száma.",
   },
 ];
 
@@ -103,5 +109,10 @@ export function useWatchFeatures(): Record<WatchFeature, boolean> {
 }
 
 export function useTabBadges(): boolean {
-  return usePreference<boolean>(HEADER_PREFS[0].key, true)[0] !== false;
+  return usePreference<boolean>("mvk_pref_tab_badges", true)[0] !== false;
+}
+
+/** Kérte-e az értesítéseket: kikapcsolva minden csengő (értesítés-gomb) eltűnik. */
+export function useNotificationsOn(): boolean {
+  return usePreference<boolean>("mvk_pref_notifications", true)[0] !== false;
 }

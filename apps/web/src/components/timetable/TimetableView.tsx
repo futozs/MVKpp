@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNotificationsOn } from "@/lib/watchPrefs";
 import {
   Ban,
   Bell,
@@ -885,6 +886,7 @@ function TripDetail({
   /** a nap (YYYYMMDD)  a tényleges megálló-időkhöz */
   dateYmd?: string;
 }) {
+  const notifyOn = useNotificationsOn();
   const [notifyTarget, setNotifyTarget] = useState<{
     stop: TimetableResponse["stops"][number];
     isDeparture: boolean;
@@ -1091,7 +1093,7 @@ function TripDetail({
                         {fmtActual(actuals.get(stop.id)!.arr)} ({fmtDelay(actuals.get(stop.id)!.delay)})
                       </span>
                     ) : null}
-                    {!cancelled && state === "scheduled" ? (
+                    {notifyOn && !cancelled && state === "scheduled" ? (
                       <button
                         type="button"
                         onClick={() =>

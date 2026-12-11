@@ -10,7 +10,7 @@ import { expectedArrival, useCatchFor } from "@/hooks/useCatch";
 import { addAlert, noPushNote, removeAlert, useAlerts } from "@/lib/alerts";
 import { serverNow, useFallbackPoll, useServerClockVersion, useTopic } from "@/lib/realtime";
 import { useRides } from "@/lib/rides";
-import { useWatchFeatures } from "@/lib/watchPrefs";
+import { useWatchFeatures, useNotificationsOn } from "@/lib/watchPrefs";
 import { useBoardKey } from "@/lib/modes";
 import { serviceNow } from "@/lib/serviceDay";
 import { cn } from "@/lib/utils";
@@ -50,6 +50,7 @@ function pickDeparture(c: Commute, arrivals: ArrivalItem[], now: number): Arriva
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function CommuteCard({ className }: { className?: string }) {
+  const notifyOn = useNotificationsOn();
   const rides = useRides();
   const [now, setNow] = useState(() => serverNow());
   // a szerver órája a kapcsolódáskor érkezik  addig a készüléké
@@ -129,6 +130,7 @@ export function CommuteCard({ className }: { className?: string }) {
         <p className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-wide text-primary">
           Szokásos utad · ~{hm(c.minute)}
         </p>
+        {notifyOn ? (
         <button
           type="button"
           onClick={() => void toggleDaily()}
@@ -144,6 +146,7 @@ export function CommuteCard({ className }: { className?: string }) {
           {daily ? <BellRing aria-hidden className="h-3 w-3" /> : <Repeat aria-hidden className="h-3 w-3" />}
           {daily ? "Szólok ilyenkor" : "Szólj ilyenkor"}
         </button>
+        ) : null}
       </div>
 
       <div className="mt-2 flex items-center gap-2.5">

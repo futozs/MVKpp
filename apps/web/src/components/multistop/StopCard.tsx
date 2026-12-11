@@ -24,7 +24,7 @@ import { ForecastLine } from "@/components/transit/ForecastLine";
 import { CatchLine, CatchPill, ReplacementNote, replacementFor, StartRiskLine, TrafficLine } from "@/components/transit/TripInsights";
 import { expectedArrival, useCatchFor } from "@/hooks/useCatch";
 import { addAlert, noPushNote, notifyLocallyOnce, removeAlert, useAlerts } from "@/lib/alerts";
-import { useWatchFeatures } from "@/lib/watchPrefs";
+import { useWatchFeatures, useNotificationsOn } from "@/lib/watchPrefs";
 import { displayVehicleId, useBoardKey } from "@/lib/modes";
 import { arrivalTileText, arrivalTitle, arrivalVehicleLabel, NoticeList, PlatformBadge, SharedStopTag, stopKindLabel } from "@/components/transit/RegionalBits";
 import { RefreshCw } from "lucide-react";
@@ -70,6 +70,7 @@ export function StopCard({
   distanceKm,
   isNearest,
 }: StopCardProps) {
+  const notifyOn = useNotificationsOn();
   const [data, setData] = useState<StopArrivalsResponse | null>(null);
   const [error, setError] = useState<FriendlyError | null>(null);
   const retryRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; delay: number }>({ timer: null, delay: RETRY_BASE_MS });
@@ -248,6 +249,7 @@ export function StopCard({
             <TooltipContent>Megjelenítés a térképen</TooltipContent>
           </Tooltip>
 
+          {notifyOn ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -267,6 +269,7 @@ export function StopCard({
               {isWatching ? "Értesítés beállítva" : "Értesítés beállítása"}
             </TooltipContent>
           </Tooltip>
+          ) : null}
 
           <Tooltip>
             <TooltipTrigger asChild>

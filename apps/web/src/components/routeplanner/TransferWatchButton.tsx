@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNotificationsOn } from "@/lib/watchPrefs";
 import { BellPlus, BellRing, Loader2 } from "lucide-react";
 import type { JourneyTransferCheck } from "@/services/api";
 import { addAlert, noPushNote, removeAlert, useAlerts } from "@/lib/alerts";
@@ -13,7 +14,8 @@ export function TransferWatchButton({ check, className }: { check: JourneyTransf
   const alerts = useAlerts();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  if (!check.toTripId || !check.fromTripId || !check.boardStopId || !check.alightStopId) return null;
+  const notifyOn = useNotificationsOn();
+  if (!notifyOn || !check.toTripId || !check.fromTripId || !check.boardStopId || !check.alightStopId) return null;
   const slot = `transfer:${check.toTripId}`;
   const on = alerts.some((a) => a.stopId === check.boardStopId && a.slot === slot);
 

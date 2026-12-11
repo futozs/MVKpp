@@ -13,6 +13,7 @@ import { usePreference } from "@/hooks/usePreference";
 import { cn } from "@/lib/utils";
 import { useGeo } from "@/context/GeoContext";
 import { HeaderPopover } from "./HeaderPopover";
+import { LiveStatusSection, type LiveInfo } from "./LiveStatus";
 import { FOCUS_RING, FOCUS_RING_INSET, ICON_BUTTON } from "./headerStyles";
 
 interface SettingsMenuProps {
@@ -25,6 +26,8 @@ interface SettingsMenuProps {
   accountItemClassName?: string;
   /** Mobil: 44 px-es trigger, a panel a felső sáv teljes szélességén. */
   isTouch?: boolean;
+  /** az élő adat állapota és a kézi frissítés */
+  live: LiveInfo;
 }
 
 /** Be van-e jelentkezve (a felhős szinkron csak akkor fut). */
@@ -194,7 +197,7 @@ function Group({ title, items }: { title: string; items: readonly PrefItem<strin
   );
 }
 
-export function SettingsMenu({ onOpenAccount, accountItemClassName, isTouch }: SettingsMenuProps) {
+export function SettingsMenu({ onOpenAccount, accountItemClassName, isTouch, live }: SettingsMenuProps) {
   const signedIn = useSignedIn();
 
   return (
@@ -243,11 +246,12 @@ export function SettingsMenu({ onOpenAccount, accountItemClassName, isTouch }: S
 
           {/* Hosszú lista: a panel görgethető, a fejléc és a fiók-sor a helyén marad. */}
           <div className="max-h-[min(62vh,520px)] overflow-y-auto overscroll-contain">
+            <LiveStatusSection {...live} />
             <ModesGroup />
             <div className="border-t border-border" />
             <Group title="Megállófigyelő" items={WATCH_FEATURES} />
             <div className="border-t border-border" />
-            <Group title="Fejléc" items={HEADER_PREFS} />
+            <Group title="Értesítések és fejléc" items={HEADER_PREFS} />
             <LocationRow />
           </div>
 

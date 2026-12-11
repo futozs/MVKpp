@@ -3,6 +3,7 @@
  * (a busza még az előző menetén jár), és van-e dugó előtte.
  */
 import { Bell, BellRing, Footprints, Hourglass, Loader2, TrafficCone, Zap } from "lucide-react";
+import { useNotificationsOn } from "@/lib/watchPrefs";
 import type { CatchVerdict } from "@mvk/core/catchBus";
 import type { ArrivalItem } from "@/types";
 import { cn, withHungarianSuffix } from "@/lib/utils";
@@ -60,6 +61,7 @@ export function CatchLine({
   onToggleAlert?: () => void;
   className?: string;
 }) {
+  const notifyOn = useNotificationsOn();
   if (!verdict) return null;
   const missedNext = verdict.state === "missed" && next ? `  a következő ${withHungarianSuffix(next.route)}: ${next.time}` : "";
   return (
@@ -70,7 +72,7 @@ export function CatchLine({
         {missedNext}
         <span className="ml-1.5 font-normal opacity-80">· {minText(verdict.walkS)} séta</span>
       </span>
-      {onToggleAlert && verdict.state !== "missed" ? (
+      {notifyOn && onToggleAlert && verdict.state !== "missed" ? (
         <button
           type="button"
           onClick={onToggleAlert}
@@ -123,7 +125,7 @@ export function TrafficLine({ traffic, compact, className }: { traffic: ArrivalI
     >
       <TrafficCone aria-hidden className={cn("shrink-0", compact ? "h-2.5 w-2.5" : "mt-px h-3.5 w-3.5")} />
       <span className="min-w-0">
-        {compact ? `dugó +${minText(traffic.excessS)}` : `Dugó előtte: ${traffic.fromName} → ${traffic.toName}, kb. +${minText(traffic.excessS)}`}
+        {compact ? `lassító +${minText(traffic.excessS)}` : `Lassító előtte: ${traffic.fromName} → ${traffic.toName}, +${minText(traffic.excessS)}`}
       </span>
     </p>
   );

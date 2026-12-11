@@ -1,16 +1,9 @@
 import { useEffect, useState } from "react";
-import { Bus, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import type { WeatherResponse } from "@/types";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { useRealtimeConnected } from "@/lib/realtime";
 import { cn } from "@/lib/utils";
-import { HeaderPopover } from "./HeaderPopover";
-import { FOCUS_RING_INSET } from "./headerStyles";
 import { formatTemp, weatherExtras } from "./WeatherReadout";
 
 /** Ennyi idő után az utolsó járműadatot „régi”-nek jelöljük. */
@@ -25,11 +18,10 @@ const CONNECT_GRACE_MS = 3_000;
 
 type LinkState = "live" | "connecting" | "reconnecting";
 
-const STATE_COPY: Record<LinkState, { label: string; title: string; body: string }> = {
+const STATE_COPY: Record<LinkState, { label: string; title: string; body?: string }> = {
   live: {
     label: "Élő",
     title: "Élő kapcsolat",
-    body: "A szerver azonnal küldi a járműpozíciókat, amint változnak  nem kell kézzel frissíteni.",
   },
   connecting: {
     label: "Kapcsolódás…",
@@ -152,7 +144,7 @@ function LiveStatusDetails({ status, vehicleCount, lastUpdated, weather }: Detai
         <StatusDot state={status.state} />
         {copy.title}
       </p>
-      <p className="text-xs leading-relaxed text-muted-foreground">{copy.body}</p>
+      {copy.body ? <p className="text-xs leading-relaxed text-muted-foreground">{copy.body}</p> : null}
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 border-t border-border pt-2.5 text-xs">
         <dt className="text-muted-foreground">Élő járművek</dt>
         <dd className="text-right font-mono font-semibold tabular-nums text-foreground">
@@ -191,221 +183,23 @@ function LiveStatusDetails({ status, vehicleCount, lastUpdated, weather }: Detai
   );
 }
 
-/** Képernyőolvasónak: „Élő kapcsolat. 88 jármű, utolsó adat 01:08:24” */
-function summary(status: LiveStatusModel, vehicleCount: number, lastUpdated: Date | null): string {
-  const time = lastUpdated ? `, utolsó adat ${formatClock(lastUpdated, true)}` : "";
-  return `${STATE_COPY[status.state].title.replace("…", "")}. ${vehicleCount} jármű${time}`;
-}
-
-const DETAILS_TOOLTIP =
-  "w-72 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-lg";
-
-interface LiveStatusProps {
+export interface LiveInfo {
   vehicleCount: number;
   lastUpdated: Date | null;
   isRefreshing: boolean;
   onManualRefresh: () => void;
 }
 
-/**
- * Asztali állapotsáv: [● Élő | busz 88 | 01:08:24 | ⟳]. A frissítés gomb
- * azért ül itt, mert az időbélyeghez tartozik  ugyanarról az adatról szól.
- */
-export function LiveStatus({
-  vehicleCount,
-  lastUpdated,
-  isRefreshing,
-  onManualRefresh,
-}: LiveStatusProps) {
+/** A Beállítások tetején: az élő adat állapota, a járművek száma, az utolsó adat és a kézi frissítés. */
+export function LiveStatusSection({ vehicleCount, lastUpdated, isRefreshing, onManualRefresh }: LiveInfo) {
   const status = useLiveStatus(lastUpdated);
-  const isLive = status.state === "live";
-
   return (
-    <div className="flex h-9 shrink-0 items-stretch overflow-hidden rounded-md border border-border bg-background/70 text-xs">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <div
-            role="group"
-            tabIndex={0}
-            aria-label={summary(status, vehicleCount, lastUpdated)}
-            className={cn("flex items-stretch", FOCUS_RING_INSET)}
-          >
-            <span
-              className={cn(
-                "flex items-center gap-2 whitespace-nowrap px-2 font-semibold lg:px-2.5",
-                STATE_TONE[status.state].text,
-                STATE_TONE[status.state].segment,
-              )}
-            >
-              <StatusDot state={status.state} />
-              {STATE_COPY[status.state].label}
-            </span>
-            <span
-              className={cn(
-                "items-center gap-1.5 whitespace-nowrap border-l border-border px-2 lg:px-2.5",
-                isLive ? "flex" : "hidden lg:flex",
-              )}
-            >
-              <Bus aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
-              <span className="font-mono font-semibold tabular-nums text-foreground">
-                {vehicleCount}
-              </span>
-            </span>
-            {lastUpdated ? (
-              <span
-                className={cn(
-                  "hidden items-center border-l border-border px-2.5 font-mono tabular-nums",
-                  isLive ? "lg:flex" : "xl:flex",
-                  status.isStale ? "text-amber-300" : "text-muted-foreground",
-                )}
-              >
-                <span className="xl:hidden">{formatClock(lastUpdated, false)}</span>
-                <span className="hidden xl:inline">{formatClock(lastUpdated, true)}</span>
-              </span>
-            ) : null}
-          </div>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" align="end" sideOffset={8} className={DETAILS_TOOLTIP}>
-          <LiveStatusDetails
-            status={status}
-            vehicleCount={vehicleCount}
-            lastUpdated={lastUpdated}
-          />
-        </TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={onManualRefresh}
-            disabled={isRefreshing}
-            aria-label="Járműpozíciók azonnali lekérése"
-            className={cn(
-              "flex w-8 items-center justify-center border-l border-border text-muted-foreground transition-colors duration-fast lg:w-9",
-              "hover:bg-accent hover:text-foreground disabled:cursor-default disabled:hover:bg-transparent",
-              FOCUS_RING_INSET,
-            )}
-          >
-            <RefreshCw
-              aria-hidden
-              className={cn(
-                "h-3.5 w-3.5",
-                isRefreshing && "text-primary motion-safe:animate-spin",
-              )}
-            />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">Azonnali frissítés</TooltipContent>
-      </Tooltip>
-    </div>
-  );
-}
-
-interface LiveStatusCompactProps extends LiveStatusProps {
-  weather?: WeatherResponse | null;
-}
-
-/**
- * Mobil változat. Érintőképernyőn nincs tooltip, ezért koppintásra egy
- * panel nyílik a magyarázattal és a kézi frissítéssel.
- */
-export function LiveStatusCompact({
-  vehicleCount,
-  lastUpdated,
-  isRefreshing,
-  onManualRefresh,
-  weather,
-}: LiveStatusCompactProps) {
-  const status = useLiveStatus(lastUpdated);
-  const isLive = status.state === "live";
-
-  return (
-    <HeaderPopover
-      label="Kapcsolat állapota"
-      anchorToParent
-      className="flex min-w-0"
-      transformOrigin="top left"
-      panelClassName="inset-x-2 top-[calc(100%+2px)] p-3.5"
-      renderTrigger={(trigger) => (
-        <button
-          type="button"
-          {...trigger}
-          aria-label={`${summary(status, vehicleCount, lastUpdated)}. Részletek`}
-          className="group flex h-11 min-w-0 shrink items-center rounded-md outline-none"
-        >
-          <span
-            className={cn(
-              "flex h-8 min-w-0 items-center gap-2 rounded-md border px-2 text-xs transition-colors duration-fast min-[375px]:px-2.5",
-              "group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-card",
-              "group-active:bg-accent",
-              STATE_TONE[status.state].pill,
-            )}
-          >
-            <StatusDot state={status.state} />
-            <span
-              className={cn("truncate font-semibold", STATE_TONE[status.state].text)}
-            >
-              {STATE_COPY[status.state].label}
-            </span>
-            {isLive ? (
-              <>
-                <span aria-hidden className="h-3.5 w-px shrink-0 bg-border" />
-                <span className="flex shrink-0 items-center gap-1">
-                  <Bus aria-hidden className="h-3 w-3 text-muted-foreground" />
-                  <span className="font-mono font-semibold tabular-nums text-foreground">
-                    {vehicleCount}
-                  </span>
-                </span>
-              </>
-            ) : null}
-            {lastUpdated ? (
-              <>
-                <span
-                  aria-hidden
-                  className={cn(
-                    "h-3.5 w-px shrink-0 bg-border",
-                    isLive ? "hidden min-[375px]:block" : "hidden min-[400px]:block",
-                  )}
-                />
-                <span
-                  className={cn(
-                    "shrink-0 font-mono tabular-nums",
-                    status.isStale ? "text-amber-300" : "text-muted-foreground",
-                    // Nagyon keskeny kijelzőn az idő a panelen olvasható.
-                    isLive ? "hidden min-[375px]:inline" : "hidden min-[400px]:inline",
-                  )}
-                >
-                  {formatClock(lastUpdated, false)}
-                </span>
-              </>
-            ) : null}
-          </span>
-        </button>
-      )}
-    >
-      {() => (
-        <>
-          <LiveStatusDetails
-            status={status}
-            vehicleCount={vehicleCount}
-            lastUpdated={lastUpdated}
-            weather={weather}
-          />
-          <Button
-            variant="outline"
-            className="mt-3.5 h-11 w-full"
-            onClick={onManualRefresh}
-            disabled={isRefreshing}
-          >
-            <RefreshCw
-              aria-hidden
-              className={cn(isRefreshing && "text-primary motion-safe:animate-spin")}
-            />
-            {isRefreshing ? "Frissítés…" : "Frissítés most"}
-          </Button>
-        </>
-      )}
-    </HeaderPopover>
+    <section className="border-b border-border p-3.5">
+      <LiveStatusDetails status={status} vehicleCount={vehicleCount} lastUpdated={lastUpdated} />
+      <Button variant="outline" size="sm" className="mt-3 h-9 w-full" onClick={onManualRefresh} disabled={isRefreshing}>
+        <RefreshCw aria-hidden className={cn(isRefreshing && "text-primary motion-safe:animate-spin")} />
+        {isRefreshing ? "Frissítés…" : "Frissítés most"}
+      </Button>
+    </section>
   );
 }
