@@ -71,7 +71,6 @@ export function PillPicker<T extends string>({
   ariaLabel,
   isFavorite,
   onToggleFavorite,
-  wrap = false,
 }: {
   items: { id: T; label: string; sub?: string; color?: string | null }[];
   value: T | null;
@@ -80,16 +79,14 @@ export function PillPicker<T extends string>({
   /** Ha adott, minden pill mellett csillag jelenik meg kedvenc jelöléshez. */
   isFavorite?: (id: T) => boolean;
   onToggleFavorite?: (id: T) => void;
-  /** több sorba tördel vízszintes görgetés helyett */
-  wrap?: boolean;
 }) {
   return (
     <div
-      className={wrap ? undefined : "overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden"}
+      className="overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden"
       role="group"
       aria-label={ariaLabel}
     >
-      <div className={wrap ? "flex flex-wrap gap-1.5" : "flex min-w-max gap-1.5"}>
+      <div className="flex min-w-max gap-1.5">
         {items.map((it) => {
           const active = it.id === value;
           const favorite = isFavorite?.(it.id) ?? false;
@@ -290,7 +287,7 @@ function PickerGroups<T extends string>({
   /** keresés közben minden találatos csoport nyitva van */
   forceOpen: boolean;
 }) {
-  // a kattintás felülírja az alapállást: alapból a kiválasztott elem és a nyitottnak jelölt csoportok látszanak
+  // a kattintás felülírja az alapállást: alapból a kiválasztott elem és a nyitottnak jelölt csoportok sávja látszik
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const valueGroup = items.find((it) => it.id === value)?.group;
   const byGroup = new Map<string, typeof items>();
@@ -300,54 +297,57 @@ function PickerGroups<T extends string>({
     if (list) list.push(it);
     else byGroup.set(it.group, [it]);
   }
+  const shown = groups.filter((g) => byGroup.has(g.id));
+  const isOpen = (g: (typeof groups)[number]) => toggled[g.id] ?? (forceOpen || g.open || g.id === valueGroup);
 
   return (
-    <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-      {groups.map((g) => {
-        const list = byGroup.get(g.id);
-        if (!list) return null;
-        const open = forceOpen || (toggled[g.id] ?? (g.open || g.id === valueGroup));
-        const panelId = `picker-group-${g.id}`;
-        return (
-          <section key={g.id}>
-            <h3>
+    <div className="space-y-2">
+      <div className="overflow-x-auto pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden" role="group" aria-label="Járműtípusok">
+        <div className="flex min-w-max gap-1.5">
+          {shown.map((g) => {
+            const open = isOpen(g);
+            return (
               <button
+                key={g.id}
                 type="button"
                 onClick={() => setToggled((t) => ({ ...t, [g.id]: !open }))}
                 aria-expanded={open}
-                aria-controls={panelId}
-                disabled={forceOpen}
-                className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-default disabled:hover:bg-transparent"
+                aria-controls={`picker-group-${g.id}`}
+                title={g.sub}
+                className={[
+                  "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary",
+                  open
+                    ? "border-primary/50 bg-primary/10 text-foreground"
+                    : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                ].join(" ")}
               >
                 <ChevronDown
                   aria-hidden
-                  className={["h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", open ? "" : "-rotate-90"].join(" ")}
+                  className={["h-3.5 w-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none", open ? "rotate-180" : ""].join(" ")}
                 />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{g.label}</span>
-                  {g.sub ? <span className="block truncate text-[11px] text-muted-foreground">{g.sub}</span> : null}
-                </span>
-                <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
-                  {list.length}
-                </span>
+                {g.label}
+                <span className="tabular-nums opacity-60">{byGroup.get(g.id)!.length}</span>
               </button>
-            </h3>
-            {open ? (
-              <div id={panelId} className="px-3 pb-3 pt-0.5">
-                <PillPicker
-                  ariaLabel={g.label}
-                  value={value}
-                  onChange={onChange}
-                  items={list}
-                  isFavorite={isFavorite}
-                  onToggleFavorite={onToggleFavorite}
-                  wrap
-                />
-              </div>
-            ) : null}
-          </section>
-        );
-      })}
+            );
+          })}
+        </div>
+      </div>
+      {shown.filter(isOpen).map((g) => (
+        <div key={g.id} id={`picker-group-${g.id}`} className="space-y-1">
+          <p className="truncate px-1 text-[11px] text-muted-foreground">
+            <span className="font-semibold text-foreground">{g.label}</span>
+            {g.sub ? ` · ${g.sub}` : null}
+          </p>
+          <PillPicker
+            ariaLabel={g.label}
+            value={value}
+            onChange={onChange}
+            items={byGroup.get(g.id)!}
+            isFavorite={isFavorite}
+            onToggleFavorite={onToggleFavorite}
+          />
+        </div>
+      ))}
     </div>
   );
 }
